@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pulse</title>
+<meta name="description" content="Pulse design prototype. All data is sample data.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#02040a">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pulse">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+/* On a phone the app fills the screen. On a larger window it sits in a phone frame beside a list of screens. */
+:root{color-scheme:dark;--pt:calc(env(safe-area-inset-top) + 6px);--tb:calc(64px + env(safe-area-inset-bottom))}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:#02040a;color:#fff;overflow:hidden;-webkit-text-size-adjust:100%}
+body{font:16px/1.5 -apple-system,'SF Pro Text',system-ui,'Segoe UI',sans-serif}
+#phone{position:fixed;inset:0;margin:0 auto;max-width:520px;overflow:hidden;-webkit-user-select:none;user-select:none}
+#phone button{touch-action:manipulation;-webkit-appearance:none;appearance:none}
+#phone ::-webkit-scrollbar{display:none}
+.view{height:100%}
+#side,.chrome{display:none}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #7cc8ff;outline-offset:2px}
+@keyframes ringIn{from{stroke-dasharray:0 200}}
+@keyframes fadeIn{from{opacity:0}}
+@keyframes pushIn{from{transform:translateX(64px);opacity:0}}
+@media (min-width:700px) and (min-height:560px){
+:root{--pt:48px;--tb:88px}
+body{background:radial-gradient(60% 70% at 60% 40%,#101c38,#05070d 75%);display:flex;align-items:center;justify-content:center;gap:clamp(40px,8vw,110px)}
+#phone{position:relative;inset:auto;margin:0;width:393px;height:min(852px,calc(100vh - 40px));border-radius:52px;box-shadow:0 0 0 1px #48536b,0 0 0 9px #0b0e15,0 0 0 10px #2b3345,0 40px 100px rgba(0,0,0,.7)}
+#side{display:block;width:210px}
+.chrome{display:block}
+#side h1{margin:0 0 4px;font-size:34px;line-height:1.1;letter-spacing:-.03em}
+#side p{margin:0 0 18px;color:#b3bbcd;font-size:14px}
+#side a{display:flex;align-items:center;min-height:44px;padding:0 14px;margin-left:-14px;border-radius:14px;color:#c0c8da;text-decoration:none}
+#side a:hover{color:#fff}#side a[aria-current=page]{background:rgba(150,178,235,.16);color:#fff;font-weight:600}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<nav id="side" aria-label="Screens">
+<h1>Pulse</h1>
+<p>Design prototype. All data is sample data.</p>
+<a href="#today">Today</a><a href="#recovery">Recovery</a><a href="#sleep">Sleep</a><a href="#strain">Strain</a><a href="#trends">Trends</a><a href="#phone-impact">Phone Impact</a><a href="#edit-today">Edit Today</a><a href="#appearance">Appearance</a><a href="#profile">Profile</a>
+</nav>
+<main id="phone"></main>
+
+<!-- One template per screen or component. {{name}} is filled from renderVals() in the matching SCREENS entry below. -->
+<template id="Ring">
+<div style="position: relative; background: {{ground}}; width: {{size}}px; height: {{size}}px; font-family: -apple-system, 'SF Pro Display', system-ui, 'Segoe UI', sans-serif; color: #fff; --c: {{color}}">
+<svg viewBox="0 0 120 120" aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible">
+<defs>
+<linearGradient id="{{gid}}" gradientUnits="userSpaceOnUse" x1="8" y1="90" x2="112" y2="40">
+<stop offset="0" style="stop-color: var(--c); stop-opacity: .35"></stop>
+<stop offset=".55" style="stop-color: var(--c); stop-opacity: .85"></stop>
+<stop offset="1" style="stop-color: var(--c)"></stop>
+</linearGradient>
+<radialGradient id="{{gid2}}"><stop offset=".55" stop-color="#01030a" stop-opacity=".85"></stop><stop offset="1" style="stop-color: var(--c); stop-opacity: .1"></stop></radialGradient>
+<filter id="{{gid3}}" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"></feGaussianBlur></filter>
+</defs>
+<circle cx="60" cy="60" r="50" fill="{{fill2}}"></circle>
+<path d="M26.57 99.83 A52 52 0 1 1 93.43 99.83" fill="none" stroke-width="{{sw}}" stroke-linecap="round" style="stroke: var(--c); stroke-opacity: .17"></path>
+<path d="M26.57 99.83 A52 52 0 1 1 93.43 99.83" pathLength="100" stroke-dasharray="{{dash}}" fill="none" stroke-width="{{sw}}" stroke-linecap="round" filter="{{blur}}" style="stroke: var(--c); opacity: var(--gw, .6)"></path>
+<path d="M26.57 99.83 A52 52 0 1 1 93.43 99.83" pathLength="100" stroke-dasharray="{{dash}}" fill="none" stroke="{{fill1}}" stroke-width="{{sw}}" stroke-linecap="round" style="animation: ringIn 1.1s cubic-bezier(.2,.8,.2,1)"></path>
+</svg>
+<div style="position: absolute; left: 0; right: 0; top: {{topPad}}px; display: flex; flex-direction: column; align-items: center; text-align: center">
+<svg width="{{icon}}" height="{{icon}}" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="stroke: var(--c)">
+<sc-if value="{{isRec}}"><path d="M20 11a8 8 0 0 0-14.5-4L3 9.5M3 4v5.5h5.500M4 13a8 8 0 0 0 14.500 4l2.500-2.500M21 20v-5.500h-5.500"></path></sc-if>
+<sc-if value="{{isStr}}"><path d="M13 4a1 1 0 1 0 2 0a1 1 0 1 0-2 0M4 17l5 1l.75-1.500M15 21v-4l-4-3l1-6M7 12v-3l5-1l3 3l3 1"></path></sc-if>
+<sc-if value="{{isSlp}}"><path d="M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z" style="fill: var(--c)"></path></sc-if>
+</svg>
+<div style="margin-top: {{gapA}}px; font-size: {{fsLabel}}px; line-height: 1.2; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: color-mix(in srgb, var(--c) 72%, #fff)">{{label}}</div>
+<div style="font-size: {{fsVal}}px; line-height: 1.12; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--c) 18%, #fff)">{{value}}<span style="font-size: .52em; font-weight: 500; margin-left: 1px">{{unit}}</span></div>
+</div>
+<div style="position: absolute; left: 0; right: 0; bottom: {{pillB}}px; display: flex; justify-content: center">
+<span style="padding: {{pillPad}}; border-radius: 99px; font-size: {{fsPill}}px; line-height: 1.2; font-weight: 600; color: {{pillInk}}; background: color-mix(in srgb, {{pillColor}} 24%, #04070f); box-shadow: inset 0 0 0 1px color-mix(in srgb, {{pillColor}} 32%, transparent)">{{status}}</span>
+</div>
+</div>
+</template>
+<template id="TabBar">
+<nav aria-label="Main" style="position: relative; width: 100%; height: var(--tb); box-sizing: border-box; padding: 0 8px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); font-family: -apple-system, 'SF Pro Text', system-ui, 'Segoe UI', sans-serif; background: linear-gradient(180deg, rgba(13,18,32,.86), rgba(3,5,11,.96)); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); border-top: 1px solid rgba(160,185,240,.16); border-radius: 26px 26px 0 0">
+<sc-for list="{{ tabs }}" as="t">
+<button type="button" onClick="{{ t.pick }}" aria-current="{{ t.cur }}" style="position: relative; height: 62px; padding: 9px 0 0; border: 0; background: none; font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; color: {{ t.color }}">
+<span aria-hidden="true" style="position: absolute; top: -1px; left: 16px; right: 16px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--ac, #35b6ff), transparent); box-shadow: 0 0 14px var(--ac, #35b6ff); opacity: {{ t.on }}"></span>
+<svg width="25" height="25" viewBox="0 0 24 24" fill="{{ t.fill }}" stroke="currentColor" fill-rule="evenodd" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ t.d }}"></path></svg>
+<span style="font-size: 11px; font-weight: 500">{{ t.label }}</span>
+</button>
+</sc-for>
+<span class="chrome" aria-hidden="true" style="position: absolute; left: 50%; bottom: 8px; width: 138px; height: 5px; margin-left: -69px; border-radius: 9px; background: #fff"></span>
+</nav>
+</template>
+<template id="Today">
+<div style="position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--bg, #02040a); color: #fff; font-family: -apple-system, 'SF Pro Text', system-ui, 'Segoe UI', sans-serif">
+<div aria-hidden="true" style="position: absolute; inset: 0 0 auto; height: 420px; overflow: hidden; opacity: var(--al, 1); pointer-events: none">
+<div style="position: absolute; inset: 0; background: radial-gradient(70% 46% at 0% 4%, rgba(var(--amb,46,120,255),.42), transparent 70%), radial-gradient(60% 40% at 100% 0%, rgba(var(--amb,46,120,255),.16), transparent 70%)"></div>
+<div style="position: absolute; left: calc(50% - 400px); top: calc(var(--pt) + 40px); width: 800px; height: 800px; border-radius: 50%; background: radial-gradient(closest-side, var(--bg, #02040a) 88%, rgba(var(--amb,46,120,255),.2)); box-shadow: inset 0 1.500px 1px rgba(226,238,255,.85), inset 0 10px 26px rgba(var(--amb,46,120,255),.5), 0 -8px 34px rgba(var(--amb,46,120,255),.5)"></div>
+<div style="position: absolute; left: 0; right: 0; top: calc(var(--pt) + 32px); height: 200px; background: linear-gradient(90deg, var(--bg, #02040a) 0, transparent 30%, transparent 70%, var(--bg, #02040a) 100%); opacity: .55; -webkit-mask-image: linear-gradient(transparent, #000 70px); mask-image: linear-gradient(transparent, #000 70px)"></div>
+</div>
+<div style="position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none">
+<div style="padding: var(--pt) 14px calc(var(--tb) + 20px); display: flex; flex-direction: column; gap: 12px">
+<header style="display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; height: 44px">
+<button type="button" aria-label="Open profile" onClick="{{toProfile}}" style="width: 44px; height: 44px; padding: 5px; border: 0; background: none; cursor: pointer"><svg viewBox="0 0 34 34" width="34" height="34" aria-hidden="true" style="border-radius: 50%; display: block"><rect width="34" height="34" fill="#8fb4d8"></rect><path d="M0 26 10 14l4 4 6-9 14 17v8H0z" fill="#46566b"></path><path d="M20 9l5 6-4-1-2 3-2-3z" fill="#e6eef7"></path><path d="M0 27l9-4 10 5 15-4v10H0z" fill="#2c3a34"></path></svg></button>
+<button type="button" onClick="{{toggleMenu}}" aria-expanded="{{menuOpen}}" style="justify-self: center; height: 44px; padding: 0 12px; border: 0; background: none; color: #fff; font: inherit; font-size: 18px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px">Today <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8l8 8 8-8"></path></svg></button>
+<button type="button" aria-label="Appearance" onClick="{{toTheme}}" style="width: 44px; height: 44px; padding: 9px; border: 0; background: none; color: #e7ecf7; cursor: pointer"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M10.300 3h3.400l.5 2.500 1.700.9 2.400-.8 1.700 2.900-1.900 1.700v2l1.900 1.700-1.700 2.900-2.400-.8-1.700 1-.5 2.500h-3.400l-.5-2.500-1.700-1-2.400.8L4 13.900l1.900-1.700v-2L4 8.500l1.700-2.900 2.400.8 1.700-.9z"></path><circle cx="12" cy="11.200" r="2.800"></circle></svg></button>
+</header>
+<section aria-label="Headline metrics" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 14px 0 8px; justify-items: center">
+<button type="button" aria-label="Recovery 87 percent, Good" onClick="{{toRecovery}}" style="padding: 0; border: 0; background: none; cursor: pointer; text-align: left"><dc-import name="Ring" metric="recovery" size="{{ ring }}" bare="1"></dc-import></button>
+<button type="button" aria-label="Strain 14.2, Moderate" onClick="{{toStrain}}" style="padding: 0; border: 0; background: none; cursor: pointer; text-align: left"><dc-import name="Ring" metric="strain" size="{{ ring }}" bare="1"></dc-import></button>
+<button type="button" aria-label="Sleep 92 percent, Excellent" onClick="{{toSleep}}" style="padding: 0; border: 0; background: none; cursor: pointer; text-align: left"><dc-import name="Ring" metric="sleep" size="{{ ring }}" bare="1"></dc-import></button>
+</section>
+<sc-for list="{{ cards }}" as="c">
+<sc-if value="{{ c.vitals }}">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<button type="button" onClick="{{toHrv}}" style="position: relative; overflow: hidden; height: 74px; padding: 12px clamp(9px, 3.600vw, 14px); box-sizing: border-box; border: 1px solid rgba(160,185,240,.17); border-radius: 22px; background: linear-gradient(165deg, rgba(140,170,230,var(--gl,.2)), rgba(14,20,36,.7) 50%, rgba(6,9,18,.8)); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 12px 28px rgba(0,0,0,.45); color: #fff; font: inherit; text-align: left; cursor: pointer; display: flex; gap: clamp(6px, 3vw, 12px); align-items: flex-start">
+<svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="stroke: var(--rec, #2fb4ff); flex: none"><path d="M1 14h3l2-4 3 9 3-15 4 20 3-14 2.500 7 1.500-3h4"></path></svg>
+<svg aria-hidden="true" viewBox="0 0 180 30" preserveAspectRatio="none" style="position: absolute; left: 0; bottom: 0; width: 100%; height: 26px"><path d="M0 8C50 2 65 26 105 24S160 14 180 10" fill="none" stroke-width="1.500" style="stroke: var(--rec, #2fb4ff); stroke-opacity: .5"></path></svg>
+<span style="display: flex; flex-direction: column; flex: 1"><span style="font-size: 12px; color: #b3bbcd">HRV</span><span style="display: flex; align-items: baseline; justify-content: space-between"><span style="font-size: clamp(19px, 5.600vw, 22px); font-weight: 600; letter-spacing: -.02em; white-space: nowrap">72 <span style="font-size: 14px; font-weight: 500">ms</span></span><span style="font-size: 13px; font-weight: 600; white-space: nowrap; color: #2fe0a5">▲ 6</span></span></span>
+</button>
+<button type="button" onClick="{{toRhr}}" style="position: relative; overflow: hidden; height: 74px; padding: 12px clamp(9px, 3.600vw, 14px); box-sizing: border-box; border: 1px solid rgba(160,185,240,.17); border-radius: 22px; background: linear-gradient(165deg, rgba(140,170,230,var(--gl,.2)), rgba(14,20,36,.7) 50%, rgba(6,9,18,.8)); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 12px 28px rgba(0,0,0,.45); color: #fff; font: inherit; text-align: left; cursor: pointer; display: flex; gap: clamp(6px, 3vw, 12px); align-items: flex-start">
+<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" style="fill: var(--slp, #b277ff); flex: none"><path d="M12 21C5 15.500 2 12 2 8a5 5 0 0 1 10-1.500A5 5 0 0 1 22 8c0 4-3 7.500-10 13z"></path></svg>
+<svg aria-hidden="true" viewBox="0 0 180 30" preserveAspectRatio="none" style="position: absolute; left: 0; bottom: 0; width: 100%; height: 26px"><path d="M0 8C50 2 65 26 105 24S160 14 180 10" fill="none" stroke-width="1.500" style="stroke: var(--slp, #b277ff); stroke-opacity: .45"></path></svg>
+<span style="display: flex; flex-direction: column; flex: 1"><span style="font-size: 12px; color: #b3bbcd">RHR</span><span style="display: flex; align-items: baseline; justify-content: space-between"><span style="font-size: clamp(19px, 5.600vw, 22px); font-weight: 600; letter-spacing: -.02em; white-space: nowrap">52 <span style="font-size: 14px; font-weight: 500">bpm</span></span><span style="font-size: 13px; font-weight: 600; white-space: nowrap; color: #b9a6ff">▼ 1</span></span></span>
+</button>
+</div>
+</sc-if>
+<sc-if value="{{ c.sleep }}">
+<button type="button" onClick="{{toSleep}}" style="padding: 15px 18px 14px; border: 1px solid rgba(160,185,240,.17); border-radius: 26px; background: radial-gradient(90% 70% at 80% 10%, rgba(120,150,215,var(--gl,.2)), transparent 70%), linear-gradient(165deg, rgba(140,170,230,var(--gl,.2)), rgba(14,20,36,.7) 50%, rgba(6,9,18,.8)); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 12px 28px rgba(0,0,0,.45); color: #fff; font: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 12px">
+<span style="display: flex; gap: 14px; width: 100%">
+<svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true" style="fill: var(--slp, #b277ff); flex: none"><path d="M20.500 14.500A9 9 0 1 1 9.500 3a7.500 7.500 0 0 0 11 11.500z"></path></svg>
+<span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 600">Sleep</span><span style="font-size: 28px; line-height: 1.2; font-weight: 600; letter-spacing: -.02em">8<span style="font-size: 19px; font-weight: 500; color: #ccd3e4">h</span> 14<span style="font-size: 19px; font-weight: 500; color: #ccd3e4">m</span></span><span style="font-size: 12.500px; color: #b3bbcd">Sleep need 8h 0m<span style="padding: 0 7px">·</span><span style="color: #fff">14m over</span></span></span>
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#b3bbcd" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3l9 9-9 9"></path></svg>
+</span>
+<svg role="img" aria-label="Sleep stages from 10:12 PM to 6:47 AM" viewBox="0 0 515 60" preserveAspectRatio="none" style="width: 100%; height: 40px; display: block">
+<rect x="0" y="30" width="515" height="30" rx="5" fill="rgba(110,140,255,.08)"></rect>
+<sc-for list="{{ segs }}" as="s"><rect x="{{s.x}}" y="{{s.y}}" width="{{s.w}}" height="{{s.ht}}" rx="4" style="fill: {{s.c}}"></rect></sc-for>
+</svg>
+<span style="display: flex; justify-content: space-between; width: 100%; font-size: 12px; color: #b3bbcd"><span>10:12 PM</span><span>6:47 AM</span></span>
+</button>
+</sc-if>
+<sc-if value="{{ c.strain }}">
+<button type="button" onClick="{{toStrain}}" style="padding: 14px 18px; border: 1px solid rgba(160,185,240,.17); border-radius: 26px; background: linear-gradient(165deg, rgba(140,170,230,var(--gl,.2)), rgba(14,20,36,.7) 50%, rgba(6,9,18,.8)); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 12px 28px rgba(0,0,0,.45); color: #fff; font: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 8px">
+<span style="display: flex; align-items: center; gap: 12px; width: 100%"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" style="fill: var(--ac, #35b6ff)"><rect x="1" y="10" width="4" height="7" rx="1.300"></rect><rect x="7" y="6" width="4" height="11" rx="1.300"></rect><rect x="13" y="1" width="4" height="16" rx="1.300"></rect></svg><span style="flex: 1; font-size: 14px; font-weight: 600">Strain Breakdown</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#b3bbcd" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3l9 9-9 9"></path></svg></span>
+<span style="display: flex; align-items: flex-end; justify-content: space-between; width: 100%">
+<span aria-hidden="true" style="display: flex; align-items: flex-end; gap: 5px; height: 48px"><sc-for list="{{ bars }}" as="b"><span style="width: 7px; height: {{b.p}}%; border-radius: 2.500px; background: {{b.c}}"></span></sc-for></span>
+<span style="text-align: right"><span style="display: block; font-size: 32px; line-height: 1; font-weight: 600; letter-spacing: -.03em">14.2</span><span style="display: block; margin-top: 4px; font-size: 13px; font-weight: 600; color: #ffb547">Moderate</span></span>
+</span>
+</button>
+</sc-if>
+<sc-if value="{{ c.perf }}">
+<button type="button" onClick="{{toTrends}}" style="position: relative; overflow: hidden; height: 98px; padding: 14px 18px; border: 1px solid rgba(160,185,240,.17); border-radius: 26px; background: linear-gradient(165deg, rgba(140,170,230,var(--gl,.2)), rgba(14,20,36,.7) 50%, rgba(6,9,18,.8)); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 12px 28px rgba(0,0,0,.45); color: #fff; font: inherit; text-align: left; cursor: pointer; display: flex; gap: 14px; align-items: flex-start">
+<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#ffb547" stroke-width="1.800" stroke-linejoin="round" stroke-linecap="round"><path d="M7 3h10v6a5 5 0 0 1-10 0z" fill="#ffb547"></path><path d="M7 5H3c0 4 1.500 6 4.500 6M17 5h4c0 4-1.500 6-4.500 6M12 14v5M8 21h8l-1-2H9z"></path></svg>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 3px"><span style="font-size: 14px; font-weight: 600">Performance</span><span style="font-size: 12.500px; color: #b3bbcd">Building fitness and resilience.</span></span>
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#b3bbcd" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3l9 9-9 9"></path></svg>
+<svg aria-hidden="true" viewBox="0 0 365 44" style="position: absolute; left: 0; bottom: 4px; width: 100%; height: 44px"><defs><linearGradient id="pf" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color: var(--ac, #35b6ff); stop-opacity: .3"></stop><stop offset="1" style="stop-color: var(--ac, #35b6ff); stop-opacity: 0"></stop></linearGradient><linearGradient id="pl" x1="0" x2="1"><stop offset="0" style="stop-color: var(--ac, #35b6ff); stop-opacity: .15"></stop><stop offset=".6" style="stop-color: var(--ac, #35b6ff)"></stop></linearGradient></defs><path d="M12 40C40 40 48 28 80 28S118 32 140 30S180 24 205 24S240 16 262 14S300 10 342 5V44H12z" fill="url(#pf)"></path><path d="M12 40C40 40 48 28 80 28S118 32 140 30S180 24 205 24S240 16 262 14S300 10 342 5" fill="none" stroke="url(#pl)" stroke-width="2"></path><circle cx="342" cy="5" r="3.500" fill="#fff"></circle></svg>
+</button>
+</sc-if>
+<sc-if value="{{ c.phone }}">
+<button type="button" onClick="{{toPhone}}" style="padding: 14px 18px; border: 1px solid rgba(160,185,240,.17); border-radius: 26px; background: linear-gradient(165deg, rgba(140,170,230,var(--gl,.2)), rgba(14,20,36,.7) 50%, rgba(6,9,18,.8)); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 12px 28px rgba(0,0,0,.45); color: #fff; font: inherit; text-align: left; cursor: pointer; display: flex; gap: 14px; align-items: center">
+<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#ffb547" stroke-width="1.800" stroke-linejoin="round" stroke-linecap="round"><rect x="6.500" y="2.500" width="11" height="19" rx="3"></rect><path d="M10.500 18.500h3"></path></svg>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 3px"><span style="font-size: 14px; font-weight: 600">Phone Impact</span><span style="font-size: 12.500px; color: #b3bbcd">Phone use after 9 PM last night</span></span>
+<span style="font-size: 24px; font-weight: 600; letter-spacing: -.02em">24<span style="font-size: 15px; font-weight: 500">m</span></span>
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#b3bbcd" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3l9 9-9 9"></path></svg>
+</button>
+</sc-if>
+<sc-if value="{{ c.trend }}">
+<button type="button" onClick="{{toRecovery}}" style="padding: 14px 18px; border: 1px solid rgba(160,185,240,.17); border-radius: 26px; background: linear-gradient(165deg, rgba(140,170,230,var(--gl,.2)), rgba(14,20,36,.7) 50%, rgba(6,9,18,.8)); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 12px 28px rgba(0,0,0,.45); color: #fff; font: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 10px">
+<span style="display: flex; justify-content: space-between; width: 100%; font-size: 14px; font-weight: 600"><span>Recovery Trend</span><span style="font-weight: 500; font-size: 12.500px; color: #b3bbcd">7-day average 79%</span></span>
+<svg aria-hidden="true" viewBox="0 0 330 50" style="width: 100%; height: auto"><path d="M4 32C31 32 31 12 58 12S85 21 112 21S139 40 166 40S193 31 220 31S247 17 273 17S300 8 326 8" fill="none" stroke-width="2.200" style="stroke: var(--rec, #2fb4ff)"></path><circle cx="326" cy="8" r="3.500" fill="#fff"></circle></svg>
+</button>
+</sc-if>
+</sc-for>
+<button type="button" onClick="{{toEdit}}" style="align-self: center; height: 44px; padding: 0 20px; border: 1px solid rgba(160,185,240,.2); border-radius: 99px; background: rgba(140,170,230,.1); color: #dfe6f6; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Edit Today</button>
+</div>
+</div>
+<sc-if value="{{ menuOpen }}">
+<div style="position: absolute; top: calc(var(--pt) + 46px); left: calc(50% - 110px); width: 220px; padding: 6px; box-sizing: border-box; border-radius: 20px; background: rgba(24,30,46,.94); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); border: 1px solid rgba(170,195,245,.2); box-shadow: 0 24px 60px rgba(0,0,0,.7); display: flex; flex-direction: column; animation: fadeIn .18s ease-out">
+<button type="button" onClick="{{toEdit}}" style="height: 46px; padding: 0 14px; border: 0; border-radius: 14px; background: none; color: #fff; font: inherit; font-size: 15px; text-align: left; cursor: pointer">Edit Today</button>
+<button type="button" onClick="{{toTheme}}" style="height: 46px; padding: 0 14px; border: 0; border-radius: 14px; background: none; color: #fff; font: inherit; font-size: 15px; text-align: left; cursor: pointer">Appearance</button>
+<button type="button" onClick="{{toTrends}}" style="height: 46px; padding: 0 14px; border: 0; border-radius: 14px; background: none; color: #fff; font: inherit; font-size: 15px; text-align: left; cursor: pointer">View trends</button>
+</div>
+</sc-if>
+<div style="position: absolute; left: 0; right: 0; bottom: 0"><dc-import name="TabBar" active="today" go="{{ go }}"></dc-import></div>
+</div>
+</template>
+<template id="Recovery">
+<div style="position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--bg, #02040a); color: #fff; font-family: -apple-system, 'SF Pro Text', system-ui, 'Segoe UI', sans-serif">
+<div aria-hidden="true" style="position: absolute; inset: 0 0 auto; height: 460px; overflow: hidden; opacity: var(--al, 1); pointer-events: none">
+<div style="position: absolute; inset: 0; background: radial-gradient(60% 50% at 0% 28%, rgba(var(--amb,46,120,255),.5), transparent 70%), radial-gradient(40% 44% at 100% 62%, rgba(var(--amb,46,120,255),.26), transparent 70%)"></div>
+<div style="position: absolute; left: calc(50% - 305px); top: calc(var(--pt) + 38px); width: 610px; height: 610px; border-radius: 50%; background: radial-gradient(closest-side, var(--bg, #02040a) 80%, rgba(var(--amb,46,120,255),.16)); box-shadow: inset 0 1.500px 1px rgba(150,195,255,.6), inset 0 8px 26px rgba(var(--amb,46,120,255),.3)"></div>
+</div>
+<div style="position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none">
+<div style="padding: var(--pt) 14px calc(var(--tb) + 20px); display: flex; flex-direction: column; gap: 12px">
+<header style="display: grid; grid-template-columns: 90px 1fr 90px; align-items: center; height: 44px">
+<button type="button" onClick="{{back}}" style="height: 44px; padding: 0; border: 0; background: none; color: #d5dcec; font: inherit; font-size: 15px; cursor: pointer; display: flex; align-items: center; gap: 7px"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3l-9 9 9 9"></path></svg>{{backLabel}}</button>
+<h1 style="margin: 0; text-align: center; font-size: 18px; font-weight: 600">Recovery</h1>
+<button type="button" onClick="{{toTrends}}" aria-label="Open in Trends" style="justify-self: end; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: #dfe6f6; cursor: pointer; display: grid; place-items: center"><span style="width: 30px; height: 20px; border-radius: 9px; background: rgba(150,178,235,.16); display: grid; place-items: center"><svg width="18" height="4" viewBox="0 0 18 4" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="1.700"></circle><circle cx="9" cy="2" r="1.700"></circle><circle cx="16" cy="2" r="1.700"></circle></svg></span></button>
+</header>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 6px 0 8px">
+<dc-import name="Ring" metric="recovery" size="176" bare="1"></dc-import>
+<div style="text-align: center"><div style="font-size: 16px; font-weight: 600">Your body is ready to perform.</div><div style="margin-top: 3px; font-size: 13px; color: #b3bbcd">Recovery is in a good range for training today.</div></div>
+</div>
+<section style="padding: 15px 16px 12px; border: 1px solid rgba(160,185,240,.17); border-radius: 26px; background: linear-gradient(165deg, rgba(140,170,230,var(--gl,.2)), rgba(14,20,36,.7) 50%, rgba(6,9,18,.8)); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 12px 28px rgba(0,0,0,.45)">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px"><h2 style="margin: 0; font-size: 14px; font-weight: 600">Recovery Trend</h2><span style="font-size: 12.500px; color: #b3bbcd">{{selDay}} <span style="color: #fff; font-weight: 600">{{selVal}}%</span></span></div>
+<div style="position: relative; margin-top: 12px; padding-left: 38px">
+<div aria-hidden="true" style="position: absolute; left: 0; top: 0; height: calc(100% - 42px); display: flex; flex-direction: column; justify-content: space-between; font-size: 11px; line-height: 12px; color: #a3abbf"><span>100%</span><span>75%</span><span>50%</span></div>
+<svg role="img" aria-label="Recovery for the last seven days, from 74 to 87 percent" viewBox="0 0 294 96" style="display: block; width: 100%; height: auto; overflow: visible">
+<defs><linearGradient id="rtf" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color: var(--rec, #2fb4ff); stop-opacity: .34"></stop><stop offset="1" style="stop-color: var(--rec, #2fb4ff); stop-opacity: 0"></stop></linearGradient></defs>
+<path d="M0 6H294M0 48H294M0 90H294" stroke="rgba(160,185,240,.13)"></path>
+<path d="{{area}}" fill="url(#rtf)"></path><path d="{{line}}" fill="none" stroke-width="2.400" style="stroke: var(--rec, #2fb4ff)"></path>
+<path d="{{cursor}}" stroke="rgba(200,220,255,.35)"></path>
+<sc-for list="{{ pts }}" as="p"><circle cx="{{p.x}}" cy="{{p.y}}" r="{{p.r}}" stroke-width="2" style="fill: {{p.f}}; stroke: var(--rec, #2fb4ff)"></circle></sc-for>
+</svg>
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr))">
+<sc-for list="{{ pts }}" as="p"><button type="button" onClick="{{ p.pick }}" aria-label="{{ p.aria }}" style="height: 44px; margin-top: -2px; padding: 0; border: 0; background: none; font: inherit; font-size: 11px; line-height: 1.350; color: {{ p.ink }}; cursor: pointer">{{p.d}}<br>{{p.n}}</button></sc-for>
+</div>
+</div>
+<div style="display: flex; justify-content: space-between; margin-top: 6px; padding-top: 11px; border-top: 1px solid rgba(160,185,240,.12); font-size: 12.500px; color: #b3bbcd"><span>7-day average</span><span style="color: #fff; font-weight: 600">79%</span></div>
+</section>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<sc-for list="{{ tiles }}" as="t">
+<button type="button" onClick="{{ t.pick }}" style="position: relative; overflow: hidden; height: 80px; padding: 13px clamp(9px, 3.200vw, 13px); box-sizing: border-box; border: 1px solid color-mix(in srgb, {{t.c}} 24%, rgba(160,185,240,.12)); border-radius: 22px; background: linear-gradient(165deg, color-mix(in srgb, {{t.c}} 20%, transparent), rgba(12,17,32,.72) 55%, rgba(6,9,18,.8)); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 12px 28px rgba(0,0,0,.45); color: #fff; font: inherit; text-align: left; cursor: pointer; display: flex; gap: clamp(6px, 2.600vw, 11px); align-items: flex-start">
+<svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="stroke: {{t.c}}; flex: none"><path d="{{t.i}}"></path></svg>
+<svg aria-hidden="true" viewBox="0 0 180 30" preserveAspectRatio="none" style="position: absolute; left: 0; bottom: 0; width: 100%; height: 24px"><path d="M0 8C50 2 65 26 105 24S160 14 180 10" fill="none" stroke-width="1.500" style="stroke: {{t.c}}; stroke-opacity: .45"></path></svg>
+<span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 12px; color: #b3bbcd; white-space: nowrap; letter-spacing: -.01em">{{t.l}}</span><span style="display: flex; align-items: baseline; justify-content: space-between"><span style="font-size: clamp(18px, 5.500vw, 22px); font-weight: 600; letter-spacing: -.02em; white-space: nowrap">{{t.v}}<span style="margin-left: 3px; font-size: 13px; font-weight: 500; letter-spacing: 0">{{t.u}}</span></span><span style="font-size: 12.500px; font-weight: 600; white-space: nowrap; color: {{t.dc}}">{{t.delta}}</span></span></span>
+</button>
+</sc-for>
+</div>
+<section style="padding: 15px 18px; border: 1px solid rgba(160,185,240,.17); border-radius: 26px; background: linear-gradient(165deg, rgba(140,170,230,var(--gl,.2)), rgba(14,20,36,.7) 50%, rgba(6,9,18,.8)); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 12px 28px rgba(0,0,0,.45); display: flex; gap: 14px">
+<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="stroke: var(--ac, #35b6ff); flex: none"><path d="M9 18h6M10 21.500h4M8.500 14.500A6.500 6.500 0 1 1 15.500 14.500L15 16H9z" style="fill: var(--ac, #35b6ff); fill-opacity: .35"></path></svg>
+<div><h2 style="margin: 0 0 4px; font-size: 14px; font-weight: 600">Insights</h2><p style="margin: 0; font-size: 13px; line-height: 1.450; color: #c0c8da">Recovery averaged 6 points higher than last week. Sleep ran longer and resting heart rate came down.</p></div>
+</section>
+</div>
+</div>
+<div style="position: absolute; left: 0; right: 0; bottom: 0"><dc-import name="TabBar" active="today" go="{{ go }}"></dc-import></div>
+</div>
+</template>
+<template id="Sleep">
+<div style="position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--bg, #02040a); color: #fff; font-family: -apple-system, 'SF Pro Text', system-ui, 'Segoe UI', sans-serif">
+<div aria-hidden="true" style="position: absolute; inset: 0 0 auto; height: 460px; overflow: hidden; opacity: var(--al, 1); pointer-events: none">
+<div style="position: absolute; inset: 0; background: radial-gradient(60% 46% at 100% 18%, color-mix(in srgb, var(--slp, #b277ff) 34%, transparent), transparent 70%), radial-gradient(50% 44% at 0% 40%, rgba(var(--amb,46,120,255),.3), transparent 70%)"></div>
+<div style="position: absolute; left: calc(50% - 305px); top: calc(var(--pt) + 38px); width: 610px; height: 610px; border-radius: 50%; background: radial-gradient(closest-side, var(--bg, #02040a) 80%, color-mix(in srgb, var(--slp, #b277ff) 14%, transparent)); box-shadow: inset 0 1.500px 1px rgba(205,185,255,.55), inset 0 8px 26px color-mix(in srgb, var(--slp, #b277ff) 26%, transparent)"></div>
+</div>
+<div style="position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none">
+<div style="padding: var(--pt) 14px calc(var(--tb) + 20px); display: flex; flex-direction: column; gap: 12px">
+<header style="display: grid; grid-template-columns: 90px 1fr 90px; align-items: center; height: 44px">
+<button type="button" onClick="{{back}}" style="height: 44px; padding: 0; border: 0; background: none; color: #d5dcec; font: inherit; font-size: 15px; cursor: pointer; display: flex; align-items: center; gap: 7px"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3l-9 9 9 9"></path></svg>{{backLabel}}</button>
+<h1 style="margin: 0; text-align: center; font-size: 18px; font-weight: 600">Sleep</h1>
+<button type="button" onClick="{{toTrends}}" aria-label="Open in Trends" style="justify-self: end; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: #dfe6f6; cursor: pointer; display: grid; place-items: center"><span style="width: 30px; height: 20px; border-radius: 9px; background: rgba(150,178,235,.16); display: grid; place-items: center"><svg width="18" height="4" viewBox="0 0 18 4" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="1.700"></circle><circle cx="9" cy="2" r="1.700"></circle><circle cx="16" cy="2" r="1.700"></circle></svg></span></button>
+</header>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 6px 0 8px">
+<dc-import name="Ring" metric="sleep" size="176" bare="1"></dc-import>
+<div style="text-align: center"><div style="font-size: 16px; font-weight: 600">8h 14m asleep</div><div style="margin-top: 3px; font-size: 13px; color: #b3bbcd">14 minutes over your 8h 0m sleep need.</div></div>
+</div>
+<section style="padding: 15px 16px; border: 1px solid rgba(160,185,240,.17); border-radius: 26px; background: linear-gradient(165deg, rgba(140,170,230,var(--gl,.2)), rgba(14,20,36,.7) 50%, rgba(6,9,18,.8)); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 12px 28px rgba(0,0,0,.45)">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-size: 14px; font-weight: 600">Sleep Stages</h2><span style="font-size: 12.500px; color: #b3bbcd">{{hint}}</span></div>
+<svg role="img" aria-label="Sleep stages through the night, from 10:12 PM to 6:47 AM" viewBox="0 0 515 144" preserveAspectRatio="none" style="display: block; width: 100%; height: 132px; margin-top: 14px">
+<path d="M0 36H515M0 72H515M0 108H515" stroke="rgba(160,185,240,.1)"></path>
+<path d="{{steps}}" fill="none" stroke="rgba(170,190,255,.3)" stroke-width="1.500"></path>
+<sc-for list="{{ segs }}" as="s"><rect x="{{s.x}}" y="{{s.y}}" width="{{s.w}}" height="24" rx="5" style="fill: {{s.c}}; opacity: {{s.o}}; transition: opacity .25s"></rect></sc-for>
+</svg>
+<div style="display: flex; justify-content: space-between; margin-top: 8px; font-size: 11.500px; color: #a3abbf"><span>10:12 PM</span><span>1 AM</span><span>4 AM</span><span>6:47 AM</span></div>
+<div style="display: flex; flex-direction: column; margin-top: 8px">
+<sc-for list="{{ stages }}" as="g">
+<button type="button" onClick="{{ g.pick }}" aria-pressed="{{ g.on }}" style="height: 44px; padding: 0 8px; border: 0; border-radius: 12px; background: {{ g.bg }}; color: #fff; font: inherit; cursor: pointer; display: grid; grid-template-columns: 12px 52px 1fr 60px 34px; gap: 10px; align-items: center; text-align: left; font-size: 13.500px">
+<span style="width: 10px; height: 10px; border-radius: 3px; background: {{ g.c }}"></span><span>{{g.l}}</span><span style="height: 6px; border-radius: 6px; background: rgba(160,185,240,.12); overflow: hidden"><span style="display: block; width: {{g.p}}%; height: 100%; border-radius: 6px; background: {{ g.c }}"></span></span><span style="text-align: right; font-weight: 600; font-variant-numeric: tabular-nums">{{g.t}}</span><span style="text-align: right; font-size: 12px; color: #b3bbcd">{{g.pl}}</span>
+</button>
+</sc-for>
+</div>
+</section>
+<section style="padding: 15px 16px 12px; border: 1px solid rgba(160,185,240,.17); border-radius: 26px; background: linear-gradient(165deg, rgba(140,170,230,var(--gl,.2)), rgba(14,20,36,.7) 50%, rgba(6,9,18,.8)); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 12px 28px rgba(0,0,0,.45)">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-size: 14px; font-weight: 600">Sleep vs. Need</h2><span style="font-size: 12.500px; color: #b3bbcd">{{nDay}} <span style="color: #fff; font-weight: 600">{{nVal}}</span></span></div>
+<div style="position: relative; margin-top: 16px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); height: 132px">
+<div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 14px; border-top: 1.500px dashed rgba(220,230,255,.45)"></div>
+<sc-for list="{{ nights }}" as="n"><button type="button" onClick="{{ n.pick }}" aria-label="{{ n.aria }}" style="position: relative; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 8px; color: {{ n.ink }}; font-size: 11.500px"><span style="width: 20px; height: {{n.ht}}px; border-radius: 7px; background: linear-gradient(180deg, var(--slp, #b277ff), color-mix(in srgb, var(--slp, #b277ff) 35%, #1a2a66)); opacity: {{n.o}}"></span><span>{{n.d}}</span></button></sc-for>
+</div>
+<div style="margin-top: 8px; font-size: 12px; color: #b3bbcd">Dashed line marks 8h 0m of sleep need.</div>
+</section>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 14px 0; border: 1px solid rgba(160,185,240,.17); border-radius: 24px; background: linear-gradient(165deg, rgba(140,170,230,var(--gl,.2)), rgba(14,20,36,.7) 50%, rgba(6,9,18,.8)); text-align: center">
+<div><div style="font-size: 20px; font-weight: 600; letter-spacing: -.02em">8h 35m</div><div style="margin-top: 2px; font-size: 12px; color: #b3bbcd">Time in bed</div></div>
+<div style="border-left: 1px solid rgba(160,185,240,.14); border-right: 1px solid rgba(160,185,240,.14)"><div style="font-size: 20px; font-weight: 600; letter-spacing: -.02em">96%</div><div style="margin-top: 2px; font-size: 12px; color: #b3bbcd">Efficiency</div></div>
+<div><div style="font-size: 20px; font-weight: 600; letter-spacing: -.02em">21m</div><div style="margin-top: 2px; font-size: 12px; color: #b3bbcd">Awake</div></div>
+</div>
+<button type="button" onClick="{{toPhone}}" style="padding: 15px 18px; border: 1px solid rgba(160,185,240,.17); border-radius: 26px; background: linear-gradient(165deg, rgba(140,170,230,var(--gl,.2)), rgba(14,20,36,.7) 50%, rgba(6,9,18,.8)); color: #fff; font: inherit; text-align: left; cursor: pointer; display: flex; gap: 14px; align-items: center">
+<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#ffb547" stroke-width="1.800" stroke-linejoin="round" stroke-linecap="round" style="flex: none"><rect x="6.500" y="2.500" width="11" height="19" rx="3"></rect><path d="M10.500 18.500h3"></path></svg>
+<span style="flex: 1"><span style="display: block; font-size: 14px; font-weight: 600">Phone before bed</span><span style="display: block; margin-top: 3px; font-size: 12.500px; color: #b3bbcd">24 minutes after 9 PM, last used 9:48 PM</span></span>
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#b3bbcd" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3l9 9-9 9"></path></svg>
+</button>
+</div>
+</div>
+<div style="position: absolute; left: 0; right: 0; bottom: 0"><dc-import name="TabBar" active="today" go="{{ go }}"></dc-import></div>
+</div>
+</template>
+<template id="Strain">
+<div style="position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--bg, #02040a); color: #fff; font-family: -apple-system, 'SF Pro Text', system-ui, 'Segoe UI', sans-serif">
+<div aria-hidden="true" style="position: absolute; inset: 0 0 auto; height: 460px; overflow: hidden; opacity: var(--al, 1); pointer-events: none">
+<div style="position: absolute; inset: 0; background: radial-gradient(60% 46% at 50% 0%, color-mix(in srgb, var(--str, #2ee6d6) 24%, transparent), transparent 72%), radial-gradient(50% 44% at 0% 40%, rgba(var(--amb,46,120,255),.28), transparent 70%)"></div>
+<div style="position: absolute; left: calc(50% - 305px); top: calc(var(--pt) + 38px); width: 610px; height: 610px; border-radius: 50%; background: radial-gradient(closest-side, var(--bg, #02040a) 80%, color-mix(in srgb, var(--str, #2ee6d6) 12%, transparent)); box-shadow: inset 0 1.500px 1px rgba(180,245,238,.5), inset 0 8px 26px color-mix(in srgb, var(--str, #2ee6d6) 20%, transparent)"></div>
+</div>
+<div style="position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none">
+<div style="padding: var(--pt) 14px calc(var(--tb) + 20px); display: flex; flex-direction: column; gap: 12px">
+<header style="display: grid; grid-template-columns: 90px 1fr 90px; align-items: center; height: 44px">
+<button type="button" onClick="{{back}}" style="height: 44px; padding: 0; border: 0; background: none; color: #d5dcec; font: inherit; font-size: 15px; cursor: pointer; display: flex; align-items: center; gap: 7px"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3l-9 9 9 9"></path></svg>{{backLabel}}</button>
+<h1 style="margin: 0; text-align: center; font-size: 18px; font-weight: 600">Strain</h1>
+<button type="button" onClick="{{toTrends}}" aria-label="Open in Trends" style="justify-self: end; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: #dfe6f6; cursor: pointer; display: grid; place-items: center"><span style="width: 30px; height: 20px; border-radius: 9px; background: rgba(150,178,235,.16); display: grid; place-items: center"><svg width="18" height="4" viewBox="0 0 18 4" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="1.700"></circle><circle cx="9" cy="2" r="1.700"></circle><circle cx="16" cy="2" r="1.700"></circle></svg></span></button>
+</header>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 6px 0 8px">
+<dc-import name="Ring" metric="strain" size="176" bare="1"></dc-import>
+<div style="text-align: center"><div style="font-size: 16px; font-weight: 600">A solid training day.</div><div style="margin-top: 3px; font-size: 13px; color: #b3bbcd">Most of your strain came from one afternoon lift.</div></div>
+</div>
+<section style="padding: 15px 16px; border: 1px solid rgba(160,185,240,.17); border-radius: 26px; background: linear-gradient(165deg, rgba(140,170,230,var(--gl,.2)), rgba(14,20,36,.7) 50%, rgba(6,9,18,.8)); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 12px 28px rgba(0,0,0,.45)">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-size: 14px; font-weight: 600">Strain Breakdown</h2><span style="font-size: 12.500px; color: #b3bbcd">{{selHour}} <span style="color: #fff; font-weight: 600">{{selBand}}</span></span></div>
+<div style="margin-top: 14px; display: flex; height: 116px">
+<sc-for list="{{ bars }}" as="b"><button type="button" onClick="{{ b.pick }}" aria-label="{{ b.aria }}" style="flex: 1; height: 116px; padding: 0; border: 0; background: none; cursor: pointer; display: flex; align-items: flex-end; justify-content: center"><span style="width: 13px; height: {{b.p}}%; border-radius: 5px; background: linear-gradient(180deg, {{b.c}}, color-mix(in srgb, {{b.c}} 45%, #06101c)); opacity: {{b.o}}; transition: opacity .2s"></span></button></sc-for>
+</div>
+<div style="display: flex; justify-content: space-between; margin-top: 8px; font-size: 11.500px; color: #a3abbf"><span>6 AM</span><span>12 PM</span><span>4 PM</span><span>9 PM</span></div>
+<div style="display: flex; gap: 18px; margin-top: 14px; font-size: 12px; color: #c0c8da">
+<span style="display: flex; align-items: center; gap: 7px"><span style="width: 10px; height: 10px; border-radius: 3px; background: var(--ac, #35b6ff)"></span>Light</span>
+<span style="display: flex; align-items: center; gap: 7px"><span style="width: 10px; height: 10px; border-radius: 3px; background: var(--str, #2ee6d6)"></span>Moderate</span>
+<span style="display: flex; align-items: center; gap: 7px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #ffb547"></span>Hard</span>
+</div>
+</section>
+<section style="padding: 15px 16px 6px; border: 1px solid rgba(160,185,240,.17); border-radius: 26px; background: linear-gradient(165deg, rgba(140,170,230,var(--gl,.2)), rgba(14,20,36,.7) 50%, rgba(6,9,18,.8)); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 12px 28px rgba(0,0,0,.45)">
+<h2 style="margin: 0; font-size: 14px; font-weight: 600">Activities</h2>
+<div style="display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: center; padding: 13px 0; border-bottom: 1px solid rgba(160,185,240,.12)">
+<span style="width: 40px; height: 40px; border-radius: 13px; background: rgba(255,181,71,.16); display: grid; place-items: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffb547" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 12h8M6.500 6.500v11M3.500 9v6M17.500 6.500v11M20.500 9v6"></path></svg></span>
+<div><div style="font-size: 14px; font-weight: 600">Full-body lift</div><div style="margin-top: 2px; font-size: 12.500px; color: #b3bbcd">3:10 PM, 1h 25m</div></div><div style="font-size: 20px; font-weight: 600">10.6</div>
+</div>
+<div style="display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: center; padding: 13px 0">
+<span style="width: 40px; height: 40px; border-radius: 13px; background: color-mix(in srgb, var(--str, #2ee6d6) 16%, transparent); display: grid; place-items: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="stroke: var(--str, #2ee6d6)"><path d="M12 4a1 1 0 1 0 2 0a1 1 0 1 0-2 0M7 21l3-4M16 21l-2-4-3-3 1-6M6 12l2-3 4-1 3 3 3 1"></path></svg></span>
+<div><div style="font-size: 14px; font-weight: 600">Morning walk</div><div style="margin-top: 2px; font-size: 12.500px; color: #b3bbcd">10:05 AM, 24m</div></div><div style="font-size: 20px; font-weight: 600">4.1</div>
+</div>
+</section>
+<section style="padding: 15px 16px; border: 1px solid rgba(160,185,240,.17); border-radius: 26px; background: linear-gradient(165deg, rgba(140,170,230,var(--gl,.2)), rgba(14,20,36,.7) 50%, rgba(6,9,18,.8)); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 12px 28px rgba(0,0,0,.45)">
+<h2 style="margin: 0 0 12px; font-size: 14px; font-weight: 600">Time in Heart Rate Zones</h2>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<sc-for list="{{ zones }}" as="z"><div style="display: grid; grid-template-columns: 84px 1fr 38px; gap: 10px; align-items: center; font-size: 13px"><span style="color: #c0c8da">{{z.l}}</span><span style="height: 8px; border-radius: 8px; background: rgba(160,185,240,.1)"><span style="display: block; width: {{z.p}}%; height: 100%; border-radius: 8px; background: {{z.c}}"></span></span><span style="text-align: right; font-weight: 600; font-variant-numeric: tabular-nums">{{z.m}}m</span></div></sc-for>
+</div>
+</section>
+</div>
+</div>
+<div style="position: absolute; left: 0; right: 0; bottom: 0"><dc-import name="TabBar" active="today" go="{{ go }}"></dc-import></div>
+</div>
+</template>
+<template id="Trends">
+<div style="position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--bg, #02040a); color: #fff; font-family: -apple-system, 'SF Pro Text', system-ui, 'Segoe UI', sans-serif">
+<div aria-hidden="true" style="position: absolute; inset: 0 0 auto; height: 420px; opacity: var(--al, 1); pointer-events: none; background: radial-gradient(70% 60% at 0% 0%, rgba(var(--amb,46,120,255),.38), transparent 70%), radial-gradient(60% 50% at 100% 60%, color-mix(in srgb, {{c}} 16%, transparent), transparent 70%)"></div>
+<div style="position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none">
+<div style="padding: calc(var(--pt) + 8px) 14px calc(var(--tb) + 20px); display: flex; flex-direction: column; gap: 14px">
+<h1 style="margin: 0 4px; font-size: 32px; line-height: 1.200; font-weight: 700; letter-spacing: -.025em">Trends</h1>
+<div role="group" aria-label="Time range" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 3px; border-radius: 16px; background: rgba(140,170,230,.11); border: 1px solid rgba(160,185,240,.12)">
+<sc-for list="{{ ranges }}" as="r"><button type="button" onClick="{{ r.pick }}" aria-pressed="{{ r.on }}" style="height: 44px; border: 0; border-radius: 13px; background: {{ r.bg }}; color: {{ r.ink }}; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">{{r.l}}</button></sc-for>
+</div>
+<section style="padding: 18px 16px 14px; border: 1px solid rgba(160,185,240,.17); border-radius: 28px; background: linear-gradient(165deg, rgba(140,170,230,var(--gl,.2)), rgba(14,20,36,.7) 50%, rgba(6,9,18,.8)); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 16px 36px rgba(0,0,0,.5)">
+<div style="display: flex; justify-content: space-between; align-items: flex-start">
+<div><div style="font-size: 13px; font-weight: 600; color: {{c}}">{{name}}</div><div style="margin-top: 2px; font-size: 40px; line-height: 1.100; font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums">{{big}}<span style="margin-left: 3px; font-size: 19px; font-weight: 500; letter-spacing: 0">{{unit}}</span></div><div style="margin-top: 2px; font-size: 12.500px; color: #b3bbcd">{{cap}}</div></div>
+<div style="display: flex; gap: 16px; text-align: right; font-size: 12px; color: #b3bbcd"><div>Low<div style="margin-top: 2px; font-size: 15px; font-weight: 600; color: #fff">{{lo}}</div></div><div>High<div style="margin-top: 2px; font-size: 15px; font-weight: 600; color: #fff">{{hi}}</div></div></div>
+</div>
+<div onPointerDown="{{down}}" onPointerMove="{{move}}" onPointerUp="{{up}}" onPointerCancel="{{up}}" onPointerLeave="{{up}}" style="margin-top: 16px; touch-action: pan-y; cursor: crosshair">
+<svg role="img" aria-label="{{chartAria}}" viewBox="0 0 331 170" style="display: block; width: 100%; height: auto; overflow: visible">
+<defs><linearGradient id="tfill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color: {{c}}; stop-opacity: .34"></stop><stop offset="1" style="stop-color: {{c}}; stop-opacity: 0"></stop></linearGradient></defs>
+<path d="M0 10H331M0 60H331M0 110H331M0 160H331" stroke="rgba(160,185,240,.1)"></path>
+<path d="{{avgLine}}" stroke="rgba(220,230,255,.5)" stroke-width="1.300" stroke-dasharray="4 5"></path>
+<path d="{{area}}" fill="url(#tfill)"></path>
+<path d="{{line}}" fill="none" stroke-width="2.400" stroke-linejoin="round" stroke-linecap="round" style="stroke: {{c}}"></path>
+<path d="{{cursor}}" stroke="rgba(220,230,255,.5)"></path>
+<circle cx="{{cx}}" cy="{{cy}}" r="5.500" fill="#fff" stroke-width="3" style="stroke: {{c}}"></circle>
+</svg>
+</div>
+<div style="display: flex; justify-content: space-between; margin-top: 6px; font-size: 11.500px; color: #a3abbf"><span>{{x0}}</span><span>{{x1}}</span><span>Mon 10/27</span></div>
+<div style="margin-top: 12px; padding-top: 11px; border-top: 1px solid rgba(160,185,240,.12); font-size: 12px; color: #b3bbcd">Dashed line is the average. Drag to read a day.</div>
+</section>
+<section aria-label="Metrics" style="border: 1px solid rgba(160,185,240,.17); border-radius: 26px; padding: 6px; background: linear-gradient(165deg, rgba(140,170,230,var(--gl,.2)), rgba(14,20,36,.7) 50%, rgba(6,9,18,.8)); display: flex; flex-direction: column">
+<sc-for list="{{ rows }}" as="m">
+<button type="button" onClick="{{ m.pick }}" aria-pressed="{{ m.on }}" style="height: 60px; padding: 0 12px; border: 0; border-radius: 20px; background: {{ m.bg }}; color: #fff; font: inherit; cursor: pointer; display: grid; grid-template-columns: minmax(96px, 1fr) minmax(0, 104px) 84px; gap: 12px; align-items: center; text-align: left">
+<span style="display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600"><span style="width: 9px; height: 9px; border-radius: 50%; background: {{ m.c }}; box-shadow: 0 0 10px {{ m.c }}"></span>{{m.l}}</span>
+<svg aria-hidden="true" viewBox="0 0 104 28" style="width: 100%; height: 28px"><path d="{{m.sp}}" fill="none" stroke-width="1.800" stroke-linecap="round" style="stroke: {{ m.c }}"></path></svg>
+<span style="text-align: right; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap">{{m.v}}<span style="margin-left: 2px; font-size: 12px; font-weight: 500; color: #c0c8da">{{m.u}}</span></span>
+</button>
+</sc-for>
+</section>
+</div>
+</div>
+<div style="position: absolute; left: 0; right: 0; bottom: 0"><dc-import name="TabBar" active="trends" go="{{ go }}"></dc-import></div>
+</div>
+</template>
+<template id="PhoneImpact">
+<div style="position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--bg, #02040a); color: #fff; font-family: -apple-system, 'SF Pro Text', system-ui, 'Segoe UI', sans-serif">
+<div aria-hidden="true" style="position: absolute; inset: 0 0 auto; height: 440px; opacity: var(--al, 1); pointer-events: none; background: radial-gradient(70% 60% at 0% 0%, rgba(var(--amb,46,120,255),.38), transparent 70%), radial-gradient(50% 44% at 100% 26%, rgba(255,171,46,.13), transparent 70%)"></div>
+<div style="position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none">
+<div style="padding: calc(var(--pt) + 8px) 14px calc(var(--tb) + 20px); display: flex; flex-direction: column; gap: 14px">
+<div style="margin: 0 4px"><h1 style="margin: 0; font-size: 32px; line-height: 1.200; font-weight: 700; letter-spacing: -.025em">Phone Impact</h1><p style="margin: 4px 0 0; font-size: 14px; line-height: 1.450; color: #b3bbcd">Evening phone use next to how you slept and recovered.</p></div>
+<section style="padding: 18px; border: 1px solid rgba(160,185,240,.17); border-radius: 28px; background: linear-gradient(165deg, rgba(140,170,230,var(--gl,.2)), rgba(14,20,36,.7) 50%, rgba(6,9,18,.8)); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 16px 36px rgba(0,0,0,.5)">
+<div style="font-size: 13px; font-weight: 600; color: #ffb547">Last night after 9 PM</div>
+<div style="margin-top: 2px; font-size: 44px; line-height: 1.100; font-weight: 600; letter-spacing: -.03em">24<span style="margin-left: 2px; font-size: 22px; font-weight: 500">min</span></div>
+<svg role="img" aria-label="Phone use between 9 PM and lights out at 10:12 PM" viewBox="0 0 330 34" style="display: block; width: 100%; height: auto; margin-top: 16px"><rect x="0" y="4" width="330" height="26" rx="9" fill="rgba(160,185,240,.1)"></rect><g fill="#ffb547"><rect x="14" y="4" width="37" height="26" rx="5"></rect><rect x="92" y="4" width="18" height="26" rx="5"></rect><rect x="165" y="4" width="55" height="26" rx="5"></rect></g></svg>
+<div style="display: flex; justify-content: space-between; margin-top: 4px; font-size: 11.500px; color: #a3abbf"><span>9 PM</span><span>Last used 9:48 PM</span><span>Asleep 10:12 PM</span></div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(160,185,240,.12)">
+<div><div style="font-size: 19px; font-weight: 600; letter-spacing: -.02em">3h 12m</div><div style="margin-top: 2px; font-size: 12px; color: #b3bbcd">Screen time</div></div>
+<div><div style="font-size: 19px; font-weight: 600; letter-spacing: -.02em">61</div><div style="margin-top: 2px; font-size: 12px; color: #b3bbcd">Pickups</div></div>
+<div><div style="font-size: 19px; font-weight: 600; letter-spacing: -.02em">24m</div><div style="margin-top: 2px; font-size: 12px; color: #b3bbcd">Phone-free</div></div>
+</div>
+</section>
+<section style="padding: 16px; border: 1px solid rgba(160,185,240,.17); border-radius: 28px; background: linear-gradient(165deg, rgba(140,170,230,var(--gl,.2)), rgba(14,20,36,.7) 50%, rgba(6,9,18,.8)); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 16px 36px rgba(0,0,0,.5)">
+<h2 style="margin: 0 0 12px; font-size: 14px; font-weight: 600">This Week, Side by Side</h2>
+<div role="group" aria-label="Compare phone use with" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 3px; border-radius: 16px; background: rgba(140,170,230,.11)"><sc-for list="{{ modes }}" as="r"><button type="button" onClick="{{ r.pick }}" aria-pressed="{{ r.on }}" style="height: 44px; border: 0; border-radius: 13px; background: {{ r.bg }}; color: {{ r.ink }}; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">{{r.l}}</button></sc-for></div>
+<div style="display: flex; justify-content: space-between; margin-top: 16px; font-size: 13px"><span style="color: #b3bbcd">Night into {{day}}</span><span style="display: flex; gap: 14px; font-weight: 600"><span style="color: #ffc061">{{pv}} phone</span><span style="color: {{c}}">{{ov}}</span></span></div>
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-top: 12px">
+<sc-for list="{{ cols }}" as="b"><button type="button" onClick="{{ b.pick }}" aria-label="{{ b.aria }}" style="padding: 8px 0; border: 0; border-radius: 14px; background: {{ b.bg }}; font: inherit; font-size: 11.500px; color: {{ b.ink }}; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 5px">
+<span style="height: 72px; display: flex; align-items: flex-end"><span style="width: 18px; height: {{b.up}}px; border-radius: 6px 6px 2px 2px; background: #ffb547; opacity: {{b.o}}"></span></span>
+<span style="height: 72px"><span style="display: block; width: 18px; height: {{b.dn}}px; border-radius: 2px 2px 6px 6px; background: {{c}}; opacity: {{b.o}}; transition: height .3s"></span></span>
+<span>{{b.d}}</span></button></sc-for>
+</div>
+<div style="display: flex; gap: 18px; margin-top: 10px; font-size: 12px; color: #c0c8da"><span style="display: flex; align-items: center; gap: 7px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #ffb547"></span>Phone after 9 PM</span><span style="display: flex; align-items: center; gap: 7px"><span style="width: 10px; height: 10px; border-radius: 3px; background: {{c}}"></span>{{ol}}</span></div>
+</section>
+<section style="padding: 16px; border: 1px solid rgba(160,185,240,.17); border-radius: 28px; background: linear-gradient(165deg, rgba(140,170,230,var(--gl,.2)), rgba(14,20,36,.7) 50%, rgba(6,9,18,.8)); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 16px 36px rgba(0,0,0,.5)">
+<h2 style="margin: 0; font-size: 14px; font-weight: 600">Lighter vs. Heavier Evenings</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px">
+<div style="padding: 13px 14px; border-radius: 18px; background: color-mix(in srgb, {{c}} 15%, transparent)"><div style="font-size: 26px; font-weight: 600; letter-spacing: -.02em">{{gA}}</div><div style="margin-top: 3px; font-size: 12px; line-height: 1.400; color: #c0c8da">average {{gl}}, 3 nights under 30 min</div></div>
+<div style="padding: 13px 14px; border-radius: 18px; background: rgba(255,181,71,.12)"><div style="font-size: 26px; font-weight: 600; letter-spacing: -.02em">{{gB}}</div><div style="margin-top: 3px; font-size: 12px; line-height: 1.400; color: #c0c8da">average {{gl}}, 4 nights over 30 min</div></div>
+</div>
+<p style="margin: 12px 0 0; font-size: 12.500px; line-height: 1.450; color: #b3bbcd">A pattern in one week, not proof of cause. More nights will make it clearer.</p>
+</section>
+</div>
+</div>
+<div style="position: absolute; left: 0; right: 0; bottom: 0"><dc-import name="TabBar" active="phone" go="{{ go }}"></dc-import></div>
+</div>
+</template>
+<template id="EditToday">
+<div style="position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--bg, #02040a); color: #fff; font-family: -apple-system, 'SF Pro Text', system-ui, 'Segoe UI', sans-serif">
+<div aria-hidden="true" style="position: absolute; inset: 0 0 auto; height: 360px; opacity: var(--al, 1); pointer-events: none; background: radial-gradient(70% 60% at 50% 0%, rgba(var(--amb,46,120,255),.36), transparent 72%)"></div>
+<div style="position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none">
+<div style="padding: var(--pt) 14px calc(28px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px">
+<header style="display: grid; grid-template-columns: 80px 1fr 80px; align-items: center; height: 44px">
+<button type="button" onClick="{{reset}}" style="justify-self: start; height: 44px; padding: 0 6px; border: 0; background: none; color: #d5dcec; font: inherit; font-size: 15px; cursor: pointer">Reset</button>
+<h1 style="margin: 0; text-align: center; font-size: 18px; font-weight: 600">Edit Today</h1>
+<button type="button" onClick="{{done}}" style="justify-self: end; height: 44px; padding: 0 6px; border: 0; background: none; color: var(--ac, #35b6ff); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer">Done</button>
+</header>
+<div aria-hidden="true" style="align-self: center; width: 132px; height: 218px; box-sizing: border-box; padding: 14px 9px; border-radius: 24px; border: 1px solid rgba(170,195,245,.28); background: var(--bg, #02040a); box-shadow: 0 0 50px rgba(var(--amb,46,120,255),.28); display: flex; flex-direction: column; gap: 5px; overflow: hidden">
+<div style="display: flex; justify-content: space-between; padding-bottom: 4px"><span style="width: 27px; height: 27px; border-radius: 50%; border: 3px solid var(--rec, #2fb4ff)"></span><span style="width: 27px; height: 27px; border-radius: 50%; border: 3px solid var(--str, #2ee6d6)"></span><span style="width: 27px; height: 27px; border-radius: 50%; border: 3px solid var(--slp, #b277ff)"></span></div>
+<sc-for list="{{ mini }}" as="b"><div style="flex: none; height: {{b.ht}}px; box-sizing: border-box; padding: 4px 6px; border-radius: 7px; background: {{b.bg}}; border: 1px solid rgba(160,185,240,.2); font-size: 7px; color: #c0c8da">{{b.l}}</div></sc-for>
+</div>
+<div style="padding: 13px 16px; border: 1px solid rgba(160,185,240,.14); border-radius: 22px; background: rgba(140,170,230,.07); display: flex; gap: 12px; align-items: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#b3bbcd" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><rect x="5" y="11" width="14" height="9.500" rx="2.500"></rect><path d="M8 11V7.500a4 4 0 0 1 8 0V11"></path></svg>
+<div><div style="font-size: 14px; font-weight: 600">Recovery, Strain, Sleep</div><div style="margin-top: 2px; font-size: 12.500px; color: #b3bbcd">Always first, always equal</div></div>
+</div>
+<h2 style="margin: 8px 6px 0; font-size: 13px; font-weight: 600; color: #b3bbcd">On Today</h2>
+<div style="border: 1px solid rgba(160,185,240,.17); border-radius: 26px; background: linear-gradient(165deg, rgba(140,170,230,var(--gl,.2)), rgba(14,20,36,.7) 50%, rgba(6,9,18,.8)); padding: 4px">
+<sc-for list="{{ shown }}" as="r">
+<div style="position: relative; z-index: {{r.z}}; height: 58px; border-radius: 22px; display: grid; grid-template-columns: 44px 1fr 48px; align-items: center; background: {{r.bg}}; box-shadow: {{r.sh}}; transform: translateY({{r.dy}}px)">
+<button type="button" onClick="{{ r.hide }}" aria-label="{{ r.hideAria }}" style="width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center"><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.500" fill="#ff6259"></circle><path d="M7.500 12h9" stroke="#fff" stroke-width="2.300" stroke-linecap="round"></path></svg></button>
+<div style="padding-left: 4px"><div style="font-size: 14.500px; font-weight: 600">{{r.l}}</div><div style="margin-top: 1px; font-size: 12px; color: #b3bbcd">{{r.s}}</div></div>
+<button type="button" onPointerDown="{{ r.down }}" onPointerMove="{{ move }}" onPointerUp="{{ up }}" onPointerCancel="{{ up }}" onKeyDown="{{ r.key }}" aria-label="{{ r.dragAria }}" style="width: 48px; height: 58px; padding: 0; border: 0; background: none; cursor: grab; touch-action: none; display: grid; place-items: center"><svg width="20" height="14" viewBox="0 0 20 14" stroke="#a3abbf" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1 2h18M1 7h18M1 12h18"></path></svg></button>
+</div>
+</sc-for>
+<sc-if value="{{ noneShown }}"><div style="padding: 18px; font-size: 13px; color: #b3bbcd">Only the three headline rings will show. Add a card below.</div></sc-if>
+</div>
+<sc-if value="{{ hasMore }}">
+<h2 style="margin: 8px 6px 0; font-size: 13px; font-weight: 600; color: #b3bbcd">Add a card</h2>
+<div style="border: 1px solid rgba(160,185,240,.13); border-radius: 26px; background: rgba(140,170,230,.06); padding: 4px">
+<sc-for list="{{ more }}" as="r"><button type="button" onClick="{{ r.add }}" style="width: 100%; height: 58px; padding: 0; border: 0; background: none; color: #fff; font: inherit; text-align: left; cursor: pointer; display: grid; grid-template-columns: 44px 1fr; align-items: center"><span style="display: grid; place-items: center"><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.500" fill="#1fa876"></circle><path d="M7.500 12h9M12 7.500v9" stroke="#fff" stroke-width="2.300" stroke-linecap="round"></path></svg></span><span style="padding-left: 4px"><span style="display: block; font-size: 14.500px; font-weight: 600">{{r.l}}</span><span style="display: block; margin-top: 1px; font-size: 12px; color: #b3bbcd">{{r.s}}</span></span></button></sc-for>
+</div>
+</sc-if>
+</div>
+</div>
+</div>
+</template>
+<template id="Appearance">
+<div style="position: relative; width: 100%; height: 100%; overflow: hidden; background: {{t.bg}}; color: #fff; font-family: -apple-system, 'SF Pro Text', system-ui, 'Segoe UI', sans-serif; --ac: {{t.ac}}; --amb: {{t.amb}}; --bg: {{t.bg}}; --gl: {{t.gl}}; --gw: {{t.gw}}; --al: {{t.al}}; --rec: {{t.rec}}; --str: {{t.str}}; --slp: {{t.slp}}">
+<div style="position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none">
+<div style="padding: var(--pt) 14px calc(28px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px">
+<header style="display: grid; grid-template-columns: 90px 1fr 90px; align-items: center; height: 44px">
+<button type="button" onClick="{{back}}" style="height: 44px; padding: 0; border: 0; background: none; color: #d5dcec; font: inherit; font-size: 15px; cursor: pointer; display: flex; align-items: center; gap: 7px"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3l-9 9 9 9"></path></svg>{{backLabel}}</button>
+<h1 style="margin: 0; text-align: center; font-size: 18px; font-weight: 600">Appearance</h1>
+<button type="button" onClick="{{reset}}" style="justify-self: end; height: 44px; padding: 0 4px; border: 0; background: none; color: var(--ac); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Reset</button>
+</header>
+<div style="position: relative; overflow: hidden; height: 226px; border-radius: 28px; border: 1px solid rgba(170,195,245,.24); background: var(--bg)">
+<div aria-hidden="true" style="position: absolute; inset: 0; opacity: var(--al); background: radial-gradient(60% 70% at 0% 0%, rgba(var(--amb),.5), transparent 70%)"></div>
+<div aria-hidden="true" style="position: absolute; left: calc(50% - 400px); top: 14px; width: 800px; height: 800px; border-radius: 50%; opacity: var(--al); background: radial-gradient(closest-side, var(--bg) 88%, rgba(var(--amb),.2)); box-shadow: inset 0 1.500px 1px rgba(226,238,255,.8), inset 0 10px 26px rgba(var(--amb),.5), 0 -8px 30px rgba(var(--amb),.5)"></div>
+<div style="position: absolute; left: 10px; right: 10px; top: 30px; display: flex; justify-content: space-between"><dc-import name="Ring" metric="recovery" size="{{ ring }}" bare="1"></dc-import><dc-import name="Ring" metric="strain" size="{{ ring }}" bare="1"></dc-import><dc-import name="Ring" metric="sleep" size="{{ ring }}" bare="1"></dc-import></div>
+<div style="position: absolute; left: 12px; right: 12px; bottom: 12px; height: 52px; box-sizing: border-box; padding: 0 16px; border: 1px solid rgba(160,185,240,.17); border-radius: 18px; background: linear-gradient(165deg, rgba(140,170,230,var(--gl)), rgba(14,20,36,.7) 50%, rgba(6,9,18,.8)); box-shadow: inset 0 1px 0 rgba(255,255,255,.1); display: flex; align-items: center; justify-content: space-between"><span style="font-size: 14px; font-weight: 600">Performance</span><svg aria-hidden="true" width="110" height="24" viewBox="0 0 110 24"><path d="M2 21C20 21 24 13 40 14S62 14 74 9S96 7 107 3" fill="none" stroke-width="2" stroke-linecap="round" style="stroke: var(--ac)"></path></svg></div>
+</div>
+<section style="padding: 15px 16px; border: 1px solid rgba(160,185,240,.15); border-radius: 26px; background: rgba(140,170,230,.08)">
+<h2 style="margin: 0 0 12px; font-size: 14px; font-weight: 600">Ambient light</h2>
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr))"><sc-for list="{{ ambs }}" as="a"><button type="button" onClick="{{ a.pick }}" aria-pressed="{{ a.on }}" style="padding: 0; border: 0; background: none; color: {{ a.ink }}; font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 7px"><span style="width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle at 35% 25%, {{a.c}}, rgb({{a.g}}) 55%, #060912); box-shadow: 0 0 0 2px {{t.bg}}, 0 0 0 {{a.w}}px #fff"></span>{{a.l}}</button></sc-for></div>
+</section>
+<section style="padding: 15px 16px; border: 1px solid rgba(160,185,240,.15); border-radius: 26px; background: rgba(140,170,230,.08)">
+<h2 style="margin: 0 0 12px; font-size: 14px; font-weight: 600">Metric colors</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px"><sc-for list="{{ pals }}" as="p"><button type="button" onClick="{{ p.pick }}" aria-pressed="{{ p.on }}" style="height: 76px; padding: 0; border: 1.500px solid {{ p.bd }}; border-radius: 18px; background: rgba(8,12,22,.7); color: {{ p.ink }}; font: inherit; font-size: 12.500px; font-weight: 500; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px"><span style="display: flex; gap: 6px"><span style="width: 15px; height: 15px; border-radius: 50%; border: 3px solid {{p.a}}"></span><span style="width: 15px; height: 15px; border-radius: 50%; border: 3px solid {{p.b}}"></span><span style="width: 15px; height: 15px; border-radius: 50%; border: 3px solid {{p.c}}"></span></span>{{p.l}}</button></sc-for></div>
+</section>
+<section style="padding: 15px 16px; border: 1px solid rgba(160,185,240,.15); border-radius: 26px; background: rgba(140,170,230,.08); display: flex; flex-direction: column; gap: 14px">
+<div role="group" aria-label="Background" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 3px; border-radius: 16px; background: rgba(140,170,230,.11)"><sc-for list="{{ surfs }}" as="r"><button type="button" onClick="{{ r.pick }}" aria-pressed="{{ r.on }}" style="height: 44px; border: 0; border-radius: 13px; background: {{ r.bg }}; color: {{ r.ink }}; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">{{r.l}}</button></sc-for></div>
+<label style="display: grid; grid-template-columns: 52px 1fr 40px; gap: 12px; align-items: center; height: 44px; font-size: 14px; font-weight: 500">Glow<input type="range" min="0" max="100" value="{{glow}}" onChange="{{setGlow}}" onInput="{{setGlow}}" style="width: 100%; height: 44px; margin: 0; accent-color: var(--ac)"><span style="text-align: right; font-size: 13px; color: #b3bbcd; font-variant-numeric: tabular-nums">{{glow}}%</span></label>
+<label style="display: grid; grid-template-columns: 52px 1fr 40px; gap: 12px; align-items: center; height: 44px; font-size: 14px; font-weight: 500">Glass<input type="range" min="0" max="100" value="{{glass}}" onChange="{{setGlass}}" onInput="{{setGlass}}" style="width: 100%; height: 44px; margin: 0; accent-color: var(--ac)"><span style="text-align: right; font-size: 13px; color: #b3bbcd; font-variant-numeric: tabular-nums">{{glass}}%</span></label>
+</section>
+</div>
+</div>
+</div>
+</template>
+<template id="Profile">
+<div style="position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--bg, #02040a); color: #fff; font-family: -apple-system, 'SF Pro Text', system-ui, 'Segoe UI', sans-serif">
+<div aria-hidden="true" style="position: absolute; inset: 0 0 auto; height: 420px; opacity: var(--al, 1); pointer-events: none; background: radial-gradient(70% 60% at 50% 0%, rgba(var(--amb,46,120,255),.38), transparent 72%)"></div>
+<div style="position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none">
+<div style="padding: calc(var(--pt) + 8px) 14px calc(var(--tb) + 20px); display: flex; flex-direction: column; gap: 18px">
+<h1 style="margin: 0 4px; font-size: 32px; line-height: 1.200; font-weight: 700; letter-spacing: -.025em">Profile</h1>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 10px 0 14px"><svg viewBox="0 0 34 34" width="96" height="96" aria-hidden="true" style="border-radius: 50%; box-shadow: 0 0 0 2px rgba(200,220,255,.3), 0 0 50px rgba(var(--amb,46,120,255),.5)"><rect width="34" height="34" fill="#8fb4d8"></rect><path d="M0 26 10 14l4 4 6-9 14 17v8H0z" fill="#46566b"></path><path d="M20 9l5 6-4-1-2 3-2-3z" fill="#e6eef7"></path><path d="M0 27l9-4 10 5 15-4v10H0z" fill="#2c3a34"></path></svg><div style="font-size: 20px; font-weight: 600">Your name</div></div>
+<div style="border: 1px solid rgba(160,185,240,.17); border-radius: 26px; background: linear-gradient(165deg, rgba(140,170,230,var(--gl,.2)), rgba(14,20,36,.7) 50%, rgba(6,9,18,.8)); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 12px 28px rgba(0,0,0,.45); padding: 4px 16px">
+<sc-for list="{{ rows }}" as="r"><button type="button" onClick="{{ r.pick }}" style="width: 100%; height: 68px; padding: 0; border: 0; border-top: {{ r.bt }}; background: none; color: #fff; font: inherit; text-align: left; cursor: pointer; display: grid; grid-template-columns: 1fr 14px; align-items: center"><span><span style="display: block; font-size: 15px; font-weight: 600">{{r.l}}</span><span style="display: block; margin-top: 2px; font-size: 12.500px; color: #b3bbcd">{{r.s}}</span></span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#b3bbcd" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3l9 9-9 9"></path></svg></button></sc-for>
+</div>
+</div>
+</div>
+<div style="position: absolute; left: 0; right: 0; bottom: 0"><dc-import name="TabBar" active="profile" go="{{ go }}"></dc-import></div>
+</div>
+</template>
+
+<!-- Status bar, shown only inside the phone frame on larger windows -->
+<template id="Status"><div class="chrome" aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 0; height: 48px; pointer-events: none; background: linear-gradient(180deg, var(--bg) 40%, transparent)"><div style="display: flex; justify-content: space-between; padding: 16px 30px 0 46px; font-size: 16px; line-height: 1.2; font-weight: 600"><span>9:41</span><svg width="76" height="17" viewBox="0 0 76 17" fill="#fff"><rect x="0" y="10" width="3.500" height="5" rx="1"></rect><rect x="5.200" y="7.500" width="3.500" height="7.500" rx="1"></rect><rect x="10.400" y="5" width="3.500" height="10" rx="1"></rect><rect x="15.600" y="2" width="3.500" height="13" rx="1"></rect><path d="M27 6.200a11 11 0 0 1 15 0M29.700 9.200a7 7 0 0 1 9.600 0" fill="none" stroke="#fff" stroke-width="2.200" stroke-linecap="round"></path><circle cx="34.500" cy="12.800" r="2"></circle><rect x="49.500" y="2.500" width="23" height="12" rx="3.800" fill="none" stroke="#fff" stroke-opacity=".5"></rect><rect x="51" y="4" width="20" height="9" rx="2.500"></rect><path d="M74 6.500v4c1-.3 1.500-1 1.500-2s-.5-1.700-1.500-2z" opacity=".5"></path></svg></div></div></template>
+
+<script>/* Preact 10, MIT license */
+!function(n,t){"object"==typeof exports&&"undefined"!=typeof module?t(exports):"function"==typeof define&&define.amd?define(["exports"],t):t((n||self).preact={})}(this,function(n){var t,i,e,r,f,o,u,c,s,a,h,l,p,y,v,d,w="http://www.w3.org/2000/svg",_="http://www.w3.org/1999/xhtml",g=null,m=void 0,b={},k=[],x=/acit|ex(?:s|g|n|p|$)|rph|grid|ows|mnc|ntw|ine[ch]|zoo|^ord|itera/i,M=Array.isArray;function S(n,t){for(var i in t)n[i]=t[i];return n}function T(n){n&&n.parentNode&&n.parentNode.removeChild(n)}function $(n,i,e){var r,f,o,u={};for(o in i)"key"==o?r=i[o]:"ref"==o?f=i[o]:u[o]=i[o];if(arguments.length>2&&(u.children=arguments.length>3?t.call(arguments,2):e),"function"==typeof n&&n.defaultProps!=g)for(o in n.defaultProps)u[o]===m&&(u[o]=n.defaultProps[o]);return C(n,u,r,f,g)}function C(n,t,r,f,o){var u={type:n,props:t,key:r,ref:f,__k:g,__:g,__b:0,__e:g,__c:g,constructor:m,__v:o==g?++e:o,__i:-1,__u:0};return o==g&&i.vnode!=g&&i.vnode(u),u}function I(n){return n.children}function P(n,t){this.props=n,this.context=t}function j(n,t){if(t==g)return n.__?j(n.__,n.__i+1):g;for(var i;t<n.__k.length;t++)if((i=n.__k[t])!=g&&i.__e!=g)return i.__e;return"function"==typeof n.type?j(n):g}function A(n){if(n.__P&&n.__d){var t=n.__v,e=t.__e,r=[],f=[],o=S({},t);o.__v=t.__v+1,i.vnode&&i.vnode(o),E(n.__P,o,t,n.__n,n.__P.namespaceURI,32&t.__u?[e]:g,r,e==g?j(t):e,!!(32&t.__u),f),o.__v=t.__v,o.__.__k[o.__i]=o,J(r,o,f),t.__e=t.__=null,o.__e!=e&&H(o)}}function H(n){if((n=n.__)!=g&&n.__c!=g)return n.__e=n.__c.base=g,n.__k.some(function(t){if(t!=g&&t.__e!=g)return n.__e=n.__c.base=t.__e}),H(n)}function L(n){(!n.__d&&(n.__d=!0)&&f.push(n)&&!F.__r++||o!=i.debounceRendering)&&((o=i.debounceRendering)||u)(F)}function F(){try{for(var n,t=1;f.length;)f.length>t&&f.sort(c),n=f.shift(),t=f.length,A(n)}finally{f.length=F.__r=0}}function O(n,t,i,e,r,f,o,u,c,s,a){var h,l,p,y,v,d,w=e&&e.__k||k,_=t.length;for(c=z(i,t,w,c,_),h=0;h<_;h++)(p=i.__k[h])!=g&&(l=-1!=p.__i&&w[p.__i]||b,p.__i=h,d=E(n,p,l,r,f,o,u,c,s,a),y=p.__e,p.ref&&l.ref!=p.ref&&(l.ref&&R(l.ref,g,p),a.push(p.ref,p.__c||y,p)),v==g&&y!=g&&(v=y),4&p.__u?(c=N(p,c,n),l.__e&&(l.__e=g)):"function"==typeof p.type&&d!==m?c=d:y&&(c=y.nextSibling),p.__u&=-7);return i.__e=v,c}function z(n,t,i,e,r){var f,o,u,c,s,a=i.length,h=a,l=0;for(n.__k=new Array(r),f=0;f<r;f++)(o=t[f])!=g&&"boolean"!=typeof o&&"function"!=typeof o?("string"==typeof o||"number"==typeof o||"bigint"==typeof o||o.constructor==String?o=n.__k[f]=C(g,o,g,g,g):M(o)?o=n.__k[f]=C(I,{children:o},g,g,g):o.constructor===m&&o.__b>0?o=n.__k[f]=C(o.type,o.props,o.key,o.ref?o.ref:g,o.__v):n.__k[f]=o,c=f+l,o.__=n,o.__b=n.__b+1,s=o.__i=V(o,i,c,h),u=g,-1!=s&&(h--,(u=i[s])&&(u.__u|=2)),u==g||u.__v==g?(-1==s&&(r>a?l--:r<a&&l++),"function"!=typeof o.type&&(o.__u|=4)):s!=c&&(s==c-1?l--:s==c+1?l++:(s>c?l--:l++,o.__u|=4))):n.__k[f]=g;if(h)for(f=0;f<a;f++)(u=i[f])!=g&&0==(2&u.__u)&&(u.__e==e&&(e=j(u)),U(u,u));return e}function N(n,t,i){var e,r;if("function"==typeof n.type){for(e=n.__k,r=0;e&&r<e.length;r++)e[r]&&(e[r].__=n,t=N(e[r],t,i));return t}n.__e!=t&&(t&&n.type&&!t.parentNode&&(t=j(n)),t=i.insertBefore(n.__e,t||g));do{t=t&&t.nextSibling}while(t!=g&&8==t.nodeType);return t}function V(n,t,i,e){var r,f,o,u=n.key,c=n.type,s=t[i],a=s!=g&&0==(2&s.__u);if(s===g&&null==u||a&&u==s.key&&c==s.type)return i;if(e>(a?1:0))for(r=i-1,f=i+1;r>=0||f<t.length;)if((s=t[o=r>=0?r--:f++])!=g&&0==(2&s.__u)&&u==s.key&&c==s.type)return o;return-1}function q(n,t,i){"-"==t[0]?n.setProperty(t,i==g?"":i):n[t]=i==g?"":"number"!=typeof i||x.test(t)?i:i+"px"}function B(n,t,i,e,r){var f,o;n:if("style"==t)if("string"==typeof i)n.style.cssText=i;else{if("string"==typeof e&&(n.style.cssText=e=""),e)for(t in e)i&&t in i||q(n.style,t,"");if(i)for(t in i)e&&i[t]==e[t]||q(n.style,t,i[t])}else if("o"==t[0]&&"n"==t[1])f=t!=(t=t.replace(l,"$1")),o=t.toLowerCase(),t=o in n||"onFocusOut"==t||"onFocusIn"==t?o.slice(2):t.slice(2),n.l||(n.l={}),n.l[t+f]=i,i?e?i[h]=e[h]:(i[h]=p,n.addEventListener(t,f?v:y,f)):n.removeEventListener(t,f?v:y,f);else{if(r==w)t=t.replace(/xlink(H|:h)/,"h").replace(/sName$/,"s");else if("width"!=t&&"height"!=t&&"href"!=t&&"list"!=t&&"form"!=t&&"tabIndex"!=t&&"download"!=t&&"rowSpan"!=t&&"colSpan"!=t&&"role"!=t&&"popover"!=t&&t in n)try{n[t]=i==g?"":i;break n}catch(n){}"function"==typeof i||(i==g||!1===i&&"-"!=t[4]?n.removeAttribute(t):n.setAttribute(t,"popover"==t&&1==i?"":i))}}function D(n){return function(t){if(this.l){var e=this.l[t.type+n];if(t[a]==g)t[a]=p++;else if(t[a]<e[h])return;return e(i.event?i.event(t):t)}}}function E(n,t,e,r,f,o,u,c,s,a){var h,l,p,y,v,d,w,_,b,x,$,C,A,H,L,F,z=t.type;if(t.constructor!==m)return g;128&e.__u&&(s=!!(32&e.__u),o=[c=t.__e=e.__e]),(h=i.__b)&&h(t);n:if("function"==typeof z){l=u.length;try{if(b=t.props,x=z.prototype&&z.prototype.render,$=(h=z.contextType)&&r[h.__c],C=h?$?$.props.value:h.__:r,e.__c?_=(p=t.__c=e.__c).__=p.__E:(x?t.__c=p=new z(b,C):(t.__c=p=new P(b,C),p.constructor=z,p.render=W),$&&$.sub(p),p.state||(p.state={}),p.__n=r,y=p.__d=!0,p.__h=[],p._sb=[]),x&&p.__s==g&&(p.__s=p.state),x&&z.getDerivedStateFromProps!=g&&(p.__s==p.state&&(p.__s=S({},p.__s)),S(p.__s,z.getDerivedStateFromProps(b,p.__s))),v=p.props,d=p.state,p.__v=t,y)x&&z.getDerivedStateFromProps==g&&p.componentWillMount!=g&&p.componentWillMount(),x&&p.componentDidMount!=g&&p.__h.push(p.componentDidMount);else{if(x&&z.getDerivedStateFromProps==g&&b!==v&&p.componentWillReceiveProps!=g&&p.componentWillReceiveProps(b,C),t.__v==e.__v||!p.__e&&p.shouldComponentUpdate!=g&&!1===p.shouldComponentUpdate(b,p.__s,C)){t.__v!=e.__v&&(p.props=b,p.state=p.__s,p.__d=!1),t.__e=e.__e,t.__k=e.__k,t.__k.some(function(n){n&&(n.__=t)}),k.push.apply(p.__h,p._sb),p._sb=[],p.__h.length&&u.push(p),c=j(e);break n}p.componentWillUpdate!=g&&p.componentWillUpdate(b,p.__s,C),x&&p.componentDidUpdate!=g&&p.__h.push(function(){p.componentDidUpdate(v,d,w)})}if(p.context=C,p.props=b,p.__P=n,p.__e=!1,A=i.__r,H=0,x)p.state=p.__s,p.__d=!1,A&&A(t),h=p.render(p.props,p.state,p.context),k.push.apply(p.__h,p._sb),p._sb=[];else do{p.__d=!1,A&&A(t),h=p.render(p.props,p.state,p.context),p.state=p.__s}while(p.__d&&++H<25);p.state=p.__s,p.getChildContext!=g&&(r=S(S({},r),p.getChildContext())),x&&!y&&p.getSnapshotBeforeUpdate!=g&&(w=p.getSnapshotBeforeUpdate(v,d)),L=h!=g&&h.type===I&&h.key==g?K(h.props.children):h,c=O(n,M(L)?L:[L],t,e,r,f,o,u,c,s,a),p.base=t.__e,t.__u&=-161,p.__h.length&&u.push(p),_&&(p.__E=p.__=g)}catch(n){if(u.length=l,t.__v=g,s||o!=g){if(n.then){for(t.__u|=s?160:128;c&&8==c.nodeType&&c.nextSibling;)c=c.nextSibling;o!=g&&(o[o.indexOf(c)]=g),t.__e=c}else if(o!=g)for(F=o.length;F--;)T(o[F])}else t.__e=e.__e;t.__k==g&&(t.__k=e.__k||[]),n.then||G(t),i.__e(n,t,e)}}else o==g&&t.__v==e.__v?(t.__k=e.__k,t.__e=e.__e):c=t.__e=Q(e.__e,t,e,r,f,o,u,s,a);return(h=i.diffed)&&h(t),128&t.__u?void 0:c}function G(n){n&&(n.__c&&(n.__c.__e=!0),n.__k&&n.__k.some(G))}function J(n,t,e){for(var r=0;r<e.length;r++)R(e[r],e[++r],e[++r]);i.__c&&i.__c(t,n),n.some(function(t){try{n=t.__h,t.__h=[],n.some(function(n){n.call(t)})}catch(n){i.__e(n,t.__v)}})}function K(n){return"object"!=typeof n||n==g||n.__b>0?n:M(n)?n.map(K):n.constructor!==m?null:S({},n)}function Q(n,e,r,f,o,u,c,s,a){var h,l,p,y,v,d,k,x=r.props||b,S=e.props,$=e.type;if("svg"==$?o=w:"math"==$?o="http://www.w3.org/1998/Math/MathML":o||(o=_),u!=g)for(h=0;h<u.length;h++)if((v=u[h])&&"setAttribute"in v==!!$&&($?v.localName==$:3==v.nodeType)){n=v,u[h]=g;break}if(n==g){if($==g)return document.createTextNode(S);n=document.createElementNS(o,$,S.is&&S),s&&(i.__m&&i.__m(e,u),s=!1),u=g}if($==g)x===S||s&&n.data==S||(n.data=S);else{if(u="textarea"==$&&S.defaultValue!=g?g:u&&t.call(n.childNodes),!s&&u!=g)for(x={},h=0;h<n.attributes.length;h++)x[(v=n.attributes[h]).name]=v.value;for(h in x)v=x[h],"dangerouslySetInnerHTML"==h?p=v:"children"==h||h in S||"value"==h&&"defaultValue"in S||"checked"==h&&"defaultChecked"in S||B(n,h,g,v,o);for(h in S)v=S[h],"children"==h?y=v:"dangerouslySetInnerHTML"==h?l=v:"value"==h?d=v:"checked"==h?k=v:s&&"function"!=typeof v||x[h]===v||B(n,h,v,x[h],o);if(l)s||p&&(l.__html==p.__html||l.__html==n.innerHTML)||(n.innerHTML=l.__html),e.__k=[];else if(p&&(n.innerHTML=""),O("template"==e.type?n.content:n,M(y)?y:[y],e,r,f,"foreignObject"==$?_:o,u,c,u?u[0]:r.__k&&j(r,0),s,a),u!=g)for(h=u.length;h--;)T(u[h]);s&&"textarea"!=$||(h="value","progress"==$&&d==g?n.removeAttribute("value"):d!=m&&(d!==n[h]||"progress"==$&&!d||"option"==$&&d!=x[h])&&B(n,h,d,x[h],o),h="checked",k!=m&&k!=n[h]&&B(n,h,k,x[h],o))}return n}function R(n,t,e){try{if("function"==typeof n){var r="function"==typeof n.__u;r&&n.__u(),r&&t==g||(n.__u=n(t))}else n.current=t}catch(n){i.__e(n,e)}}function U(n,t,e){var r,f;if(i.unmount&&i.unmount(n),(r=n.ref)&&(r.current&&r.current!=n.__e||R(r,g,t)),(r=n.__c)!=g){if(r.componentWillUnmount)try{r.componentWillUnmount()}catch(n){i.__e(n,t)}r.base=r.__P=r.__n=g}if(r=n.__k)for(f=0;f<r.length;f++)r[f]&&U(r[f],t,e||"function"!=typeof n.type);e||T(n.__e),n.__c=n.__=n.__e=m}function W(n,t,i){return this.constructor(n,i)}function X(n,e,r){var f,o,u,c;e==document&&(e=document.documentElement),i.__&&i.__(n,e),o=(f="function"==typeof r)?g:r&&r.__k||e.__k,u=[],c=[],E(e,n=(!f&&r||e).__k=$(I,g,[n]),o||b,b,e.namespaceURI,!f&&r?[r]:o?g:e.firstChild?t.call(e.childNodes):g,u,!f&&r?r:o?o.__e:e.firstChild,f,c),J(u,n,c),n.props.children=g}t=k.slice,i={__e:function(n,t,i,e){for(var r,f,o;t=t.__;)if((r=t.__c)&&!r.__)try{if((f=r.constructor)&&f.getDerivedStateFromError!=g&&(r.setState(f.getDerivedStateFromError(n)),o=r.__d),r.componentDidCatch!=g&&(r.componentDidCatch(n,e||{}),o=r.__d),o)return r.__E=r}catch(t){n=t}throw n}},e=0,r=function(n){return n!=g&&n.constructor===m},P.prototype.setState=function(n,t){var i;i=this.__s!=g&&this.__s!=this.state?this.__s:this.__s=S({},this.state),"function"==typeof n&&(n=n(S({},i),this.props)),n&&S(i,n),n!=g&&this.__v&&(t&&this._sb.push(t),L(this))},P.prototype.forceUpdate=function(n){this.__v&&(this.__e=!0,n&&this.__h.push(n),L(this))},P.prototype.render=I,f=[],u="function"==typeof Promise?Promise.prototype.then.bind(Promise.resolve()):setTimeout,c=function(n,t){return n.__v.__b-t.__v.__b},F.__r=0,s=Math.random().toString(8),a="__d"+s,h="__a"+s,l=/(PointerCapture)$|Capture$/i,p=0,y=D(!1),v=D(!0),d=0,n.Component=P,n.Fragment=I,n.cloneElement=function(n,i,e){var r,f,o,u,c=S({},n.props);for(o in n.type&&n.type.defaultProps&&(u=n.type.defaultProps),i)"key"==o?r=i[o]:"ref"==o?f=i[o]:c[o]=i[o]===m&&u!=m?u[o]:i[o];return arguments.length>2&&(c.children=arguments.length>3?t.call(arguments,2):e),C(n.type,c,r||n.key,f||n.ref,g)},n.createContext=function(n){function t(n){var i,e;return this.getChildContext||(i=new Set,(e={})[t.__c]=this,this.getChildContext=function(){return e},this.componentWillUnmount=function(){i=g},this.shouldComponentUpdate=function(n){this.props.value!=n.value&&i.forEach(function(n){n.__e=!0,L(n)})},this.sub=function(n){i.add(n);var t=n.componentWillUnmount;n.componentWillUnmount=function(){i&&i.delete(n),t&&t.call(n)}}),n.children}return t.__c="__cC"+d++,t.__=n,t.Provider=t.__l=(t.Consumer=function(n,t){return n.children(t)}).contextType=t,t},n.createElement=$,n.createRef=function(){return{current:g}},n.h=$,n.hydrate=function n(t,i){X(t,i,n)},n.isValidElement=r,n.options=i,n.render=X,n.toChildArray=function n(t,i){return i=i||[],t==g||"boolean"==typeof t||(M(t)?t.some(function(t){n(t,i)}):i.push(t)),i}});
+
+</script>
+<script>
+{
+const { h, render, Component: Base } = preact;
+const SCREENS = {}, phone = document.getElementById('phone');
+
+// Template renderer: {{holes}}, <sc-if>, <sc-for> and <dc-import>.
+const look = (path, v) => path === 'true' ? true : path === 'false' ? false : path.split('.').reduce((o, k) => o == null ? o : o[k], v);
+const fill = (s, v) => {
+  const whole = s.match(/^\{\{\s*([\w.$]+)\s*\}\}$/);
+  return whole ? look(whole[1], v) : s.replace(/\{\{\s*([\w.$]+)\s*\}\}/g, (_, p) => look(p, v) ?? '');
+};
+const kids = (node, v) => [...node.childNodes].map(n => draw(n, v));
+const draw = (n, v) => {
+  if (n.nodeType === 3) return n.data.includes('{{') ? fill(n.data, v) : n.data.trim() || !n.data.includes('\n') ? n.data : null;
+  if (n.nodeType !== 1) return null;
+  const tag = n.localName, at = k => fill(n.getAttribute(k), v);
+  if (tag === 'sc-if') return at('value') ? h(preact.Fragment, null, kids(n, v)) : null;
+  if (tag === 'sc-for') return h(preact.Fragment, null, (at('list') || []).map((x, i) => h(preact.Fragment, { key: i }, kids(n, { ...v, [n.getAttribute('as')]: x, $index: i }))));
+  const props = {};
+  for (const a of n.attributes) props[a.name] = fill(a.value, v);
+  if (tag === 'dc-import') {
+    const p = {};
+    for (const k in props) p[k.replace(/-(\w)/g, (_, c) => c.toUpperCase())] = props[k];
+    return h(SCREENS[props.name], p);
+  }
+  return h(tag, props, kids(n, v));
+};
+const drawTemplate = (id, v) => kids(document.getElementById(id).content, v);
+class DCLogic extends Base { render() { return drawTemplate(this.constructor.screen, this.renderVals()); } }
+// Ring size that fits three across: side padding, total gaps, largest size.
+const RING = (pad, gaps, max) => Math.floor(Math.min(max, (phone.clientWidth - pad - gaps) / 3));
+
+// ---- Ring ----
+SCREENS.Ring = (() => {
+class Component extends DCLogic {
+renderVals() {
+const p = this.props, m = p.metric ?? 'recovery', size = Number(p.size ?? 176), k = size / 120, big = size > 150, f = big ? 1 : size / 116;
+const d = {
+recovery: { label: 'Recovery', value: '87', unit: '%', pct: 87, status: 'Good', color: 'var(--rec, #2fb4ff)' },
+strain: { label: 'Strain', value: '14.2', unit: '', pct: 67.6, status: 'Moderate', color: 'var(--str, #2ee6d6)' },
+sleep: { label: 'Sleep', value: '92', unit: '%', pct: 92, status: 'Excellent', color: 'var(--slp, #b277ff)' }
+}[m];
+const amber = m === 'strain', id = 'rg-' + m + '-' + size;
+return { ...d, size, ground: p.bare ? 'transparent' : '#05070e', isRec: m === 'recovery', isStr: m === 'strain', isSlp: m === 'sleep',
+gid: id, gid2: id + 'b', gid3: id + 'c', fill1: `url(#${id})`, fill2: `url(#${id}b)`, blur: `url(#${id}c)`,
+dash: d.pct + ' 200', sw: big ? 6.5 : 7, icon: big ? 22 : Math.round(17 * f), topPad: Math.round((big ? 21 : 19 * Math.min(1, f + .02)) * k), gapA: big ? 8 : f < .9 ? 1 : 4,
+fsLabel: big ? 14 : Math.max(9.500, 11.500 * f), fsVal: big ? 54 : 29 * f, fsPill: big ? 15 : Math.max(11, 12 * f), pillB: Math.round((big ? 4 : 1) * k), pillPad: big ? '6px 18px' : '4px 10px',
+pillColor: amber ? '#ffab2e' : d.color, pillInk: amber ? '#ffc061' : `color-mix(in srgb, ${d.color} 78%, #fff)` };
+}
+}
+return Component;
+})();
+// ---- TabBar ----
+SCREENS.TabBar = (() => {
+class Component extends DCLogic {
+renderVals() {
+const a = this.props.active ?? 'today', go = this.props.go;
+return { tabs: [
+['today', 'Home', 'M3.500 11 12 4l8.500 7M5.500 9.500V20h4.800v-5.500h3.400V20h4.800V9.500'],
+['trends', 'Stats', 'M4 14.500a1.500 1.500 0 0 1 3 0v4a1.500 1.500 0 0 1-3 0zM10.500 5.500a1.500 1.500 0 0 1 3 0v13a1.500 1.500 0 0 1-3 0zM17 10.500a1.500 1.500 0 0 1 3 0v8a1.500 1.500 0 0 1-3 0z'],
+['phone', 'Explore', 'M21 12a9 9 0 1 1-18 0a9 9 0 0 1 18 0zM15.500 8.500l-2 5l-5 2l2-5z'],
+['profile', 'Profile', 'M16 8a4 4 0 1 1-8 0a4 4 0 0 1 8 0zM4.500 20c.6-3.600 3.600-5.500 7.500-5.500s6.900 1.900 7.500 5.500z']
+].map(([id, label, d]) => { const on = id === a; return { label, d, on: on ? 1 : 0, cur: on ? 'page' : 'false', fill: on && id !== 'phone' ? 'currentColor' : 'none', color: on ? 'var(--ac, #35b6ff)' : '#a3abbf', pick: () => go && go(id, true) }; }) };
+}
+}
+return Component;
+})();
+// ---- Today ----
+SCREENS.Today = (() => {
+class Component extends DCLogic {
+state = { menu: false };
+renderVals() {
+const go = this.props.go, to = (id, x, m) => () => { this.setState({ menu: false }); go && go(id, x, m); };
+const order = this.props.order ?? ['vitals', 'sleep', 'strain', 'perf', 'phone'];
+const raw = [['l',18],['d',34],['l',40],['r',16],['l',38],['a',5],['d',32],['l',46],['r',28],['l',44],['d',26],['a',6],['l',40],['r',36],['l',36],['a',4],['r',38],['l',22],['a',6]];
+let x = 0;
+const col = { l: '#2f8bff', d: '#6f56ff', r: '#4a63d8', a: '#8fa0d8' };
+const segs = raw.map(([k, w]) => { const s = { x, w: w - 1.5, y: k === 'r' || k === 'a' ? 0 : 30, ht: 30, c: col[k] }; x += w; return s; });
+const bars = [12,18,14,16,30,22,20,26,34,82,100,44,30,24,18,10].map(p => ({ p, c: p > 65 ? '#ffb547' : p > 28 ? 'var(--str, #2ee6d6)' : 'var(--ac, #35b6ff)' }));
+return { ring: RING(28, 16, 128), h: this.props.h ?? 1000, go, segs, bars, cards: order.map(id => ({ [id]: true })),
+menuOpen: this.state.menu, toggleMenu: () => this.setState({ menu: !this.state.menu }),
+toProfile: to('profile', true), toTheme: to('theme'), toEdit: to('edit'), toRecovery: to('recovery'), toStrain: to('strain'), toSleep: to('sleep'), toPhone: to('phone', true),
+toTrends: to('trends', true), toHrv: to('trends', true, 'hrv'), toRhr: to('trends', true, 'rhr') };
+}
+}
+return Component;
+})();
+// ---- Recovery ----
+SCREENS.Recovery = (() => {
+class Component extends DCLogic {
+state = { i: 6 };
+renderVals() {
+const go = this.props.go, sel = this.state.i;
+const v = [74, 85, 80, 70, 75, 82, 87], days = ['Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun', 'Mon'];
+const xy = v.map((n, i) => [21 + i * 42, 6 + (100 - n) / 50 * 84]);
+const line = xy.reduce((d, q, i) => { if (!i) return `M${q[0]} ${q[1]}`; const a = xy[i - 1], m = (a[0] + q[0]) / 2; return d + ` C${m} ${a[1]} ${m} ${q[1]} ${q[0]} ${q[1]}`; }, '');
+const tr = m => () => go && go('trends', true, m), rec = 'var(--rec, #2fb4ff)', slp = 'var(--slp, #b277ff)', str = 'var(--str, #2ee6d6)';
+return { h: this.props.h ?? 1000, go, back: this.props.back, backLabel: this.props.backLabel ?? 'Today', toTrends: tr('recovery'),
+line, area: line + ' L273 90 L21 90z', cursor: `M${xy[sel][0]} 0V90`, selDay: days[sel] + ' 10/' + (21 + sel), selVal: v[sel],
+pts: xy.map(([x, y], i) => ({ x, y, r: i === sel ? 5 : 3.5, f: i === sel ? '#fff' : '#0b1526', d: days[i], n: '10/' + (21 + i), ink: i === sel ? '#fff' : '#a3abbf', aria: `${days[i]} 10/${21 + i}, ${v[i]} percent`, pick: () => this.setState({ i }) })),
+tiles: [
+{ l: 'HRV', v: '72', u: 'ms', delta: '▲ 6', dc: '#2fe0a5', c: rec, i: 'M1.500 12h3l2-4 3 9 3-13 3 16 2.500-8h4.500', pick: tr('hrv') },
+{ l: 'RHR', v: '52', u: 'bpm', delta: '▼ 1', dc: '#c4b3ff', c: slp, i: 'M12 20.500C5.500 15.500 2.500 12 2.500 8.200a4.700 4.700 0 0 1 9.500-1.200A4.700 4.700 0 0 1 21.500 8.200c0 3.800-3 7.300-9.500 12.300z', pick: tr('rhr') },
+{ l: 'Respiratory rate', v: '14.8', u: '/min', delta: '▼ 0.2', dc: '#8fd4e8', c: str, i: 'M12 3v8M12 11l-3 2.500M12 11l3 2.500M9 8c-3 0-6 5-6.500 10-.2 2.500 1.500 3 3.500 2.500S9 19 9 17zM15 8c3 0 6 5 6.500 10 .2 2.500-1.500 3-3.500 2.500S15 19 15 17z', pick: tr('recovery') },
+{ l: 'Sleep efficiency', v: '96', u: '%', delta: '▲ 1', dc: '#c4b3ff', c: slp, i: 'M2.500 5v15M2.500 16.500h19M21.500 20v-6.500a3 3 0 0 0-3-3H11v6M6.800 13a1.800 1.800 0 1 0 0-3.600 1.800 1.800 0 0 0 0 3.600z', pick: () => go && go('sleep') }
+] };
+}
+}
+return Component;
+})();
+// ---- Sleep ----
+SCREENS.Sleep = (() => {
+class Component extends DCLogic {
+state = { st: null, n: 6 };
+renderVals() {
+const go = this.props.go, st = this.state.st, n = this.state.n;
+const col = { a: '#c3cdf0', r: '#7f8dff', l: '#2f8bff', d: '#7a4dff' }, lane = { a: 0, r: 1, l: 2, d: 3 };
+const raw = [['l',18],['d',34],['l',40],['r',16],['l',38],['a',5],['d',32],['l',46],['r',28],['l',44],['d',26],['a',6],['l',40],['r',36],['l',36],['a',4],['r',38],['l',22],['a',6]];
+let x = 0, steps = '';
+const segs = raw.map(([k, w]) => { const y = lane[k] * 36 + 6, s = { x, y, w, c: col[k], o: !st || st === k ? 1 : .18 }; steps += (x ? 'L' : 'M') + `${x} ${y + 12}L${x + w} ${y + 12}`; x += w; return s; });
+const mins = [440, 472, 425, 401, 450, 478, 494], days = ['Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun', 'Mon'], f = m => `${Math.floor(m / 60)}h ${m % 60}m`;
+return { h: this.props.h ?? 1262, go, back: this.props.back, backLabel: this.props.backLabel ?? 'Today', toTrends: () => go && go('trends', true, 'sleep'), toPhone: () => go && go('phone', true),
+segs, steps, hint: st ? 'Tap again to show all' : 'Tap a stage to isolate it',
+stages: [['a', 'Awake', '21m', 4, ''], ['r', 'REM', '1h 58m', 24, '24%'], ['l', 'Light', '4h 44m', 57, '57%'], ['d', 'Deep', '1h 32m', 19, '19%']].map(([k, l, t, p, pl]) => ({ l, t, p, pl, c: col[k], on: st === k, bg: st === k ? 'rgba(150,178,235,.13)' : 'transparent', pick: () => this.setState({ st: st === k ? null : k }) })),
+nDay: days[n], nVal: f(mins[n]),
+nights: mins.map((m, i) => ({ d: days[i], ht: Math.round(m / 480 * 96), o: i === n ? 1 : .55, ink: i === n ? '#fff' : '#a3abbf', aria: days[i] + ', ' + f(m), pick: () => this.setState({ n: i }) })) };
+}
+}
+return Component;
+})();
+// ---- Strain ----
+SCREENS.Strain = (() => {
+class Component extends DCLogic {
+state = { i: 10 };
+renderVals() {
+const go = this.props.go, sel = this.state.i, a = 'var(--ac, #35b6ff)', s = 'var(--str, #2ee6d6)';
+const hr = i => { const t = 6 + i; return (t > 12 ? t - 12 : t) + (t >= 12 ? ' PM' : ' AM'); }, band = p => p > 65 ? 'Hard' : p > 28 ? 'Moderate' : 'Light';
+const v = [12, 18, 14, 16, 30, 22, 20, 26, 34, 82, 100, 44, 30, 24, 18, 10];
+return { h: this.props.h ?? 1090, go, back: this.props.back, backLabel: this.props.backLabel ?? 'Today', toTrends: () => go && go('trends', true, 'strain'),
+selHour: hr(sel), selBand: band(v[sel]),
+bars: v.map((p, i) => ({ p, c: p > 65 ? '#ffb547' : p > 28 ? s : a, o: i === sel ? 1 : .6, aria: hr(i) + ', ' + band(p), pick: () => this.setState({ i }) })),
+zones: [['Zone 1', 64, a], ['Zone 2', 41, `color-mix(in srgb, ${a} 50%, ${s})`], ['Zone 3', 28, s], ['Zone 4', 13, '#ffb547'], ['Zone 5', 4, '#ff7a4d']].map(([l, m, c]) => ({ l, m, c, p: Math.round(m / 64 * 100) })) };
+}
+}
+return Component;
+})();
+// ---- Trends ----
+SCREENS.Trends = (() => {
+const M = {
+recovery: ['Recovery', '%', 'var(--rec, #2fb4ff)', [74, 85, 80, 70, 75, 82, 87], 50, 100],
+strain: ['Strain', '', 'var(--str, #2ee6d6)', [11.8, 9.4, 13.1, 15.6, 8.2, 10.5, 14.2], 4, 20],
+sleep: ['Sleep', '', 'var(--slp, #b277ff)', [440, 472, 425, 401, 450, 478, 494], 340, 540],
+hrv: ['HRV', 'ms', '#6fd0ff', [64, 70, 66, 61, 63, 66, 72], 48, 80],
+rhr: ['Resting HR', 'bpm', '#ff9dbb', [55, 53, 54, 56, 54, 53, 52], 48, 62]
+};
+const FMT = (k, v) => k === 'sleep' ? `${Math.floor(Math.round(v) / 60)}h ${Math.round(v) % 60}m` : k === 'strain' ? v.toFixed(1) : String(Math.round(v));
+const SERIES = (k, n) => { const [, , , wk, lo, hi] = M[k], s = k.length * 1.7 + k.charCodeAt(0), mid = (lo + hi) / 2, amp = (hi - lo) / 2, out = [];
+for (let i = 0; i < n - 7; i++) { const t = n - i; out.push(mid + amp * (.3 * Math.sin(t * .9 + s) + .24 * Math.sin(t * .37 + s * 2) + .2 * Math.sin(t * 2.3 + s) - (k === 'rhr' ? -1 : 1) * t * .002)); }
+return out.concat(wk); };
+const PATH = p => p.reduce((d, q, i) => { if (!i) return `M${q[0]} ${q[1]}`; const a = p[i - 1], m = (a[0] + q[0]) / 2; return d + `C${m.toFixed(1)} ${a[1]} ${m.toFixed(1)} ${q[1]} ${q[0]} ${q[1]}`; }, '');
+class Component extends DCLogic {
+state = { m: null, n: 7, i: null };
+renderVals() {
+const go = this.props.go, k = this.state.m ?? this.props.metric ?? 'recovery', n = this.state.n, i = this.state.i;
+const [name, unit, c, , lo, hi] = M[k], v = SERIES(k, n), avg = v.reduce((a, b) => a + b, 0) / n;
+const Y = x => +(160 - (x - lo) / (hi - lo) * 150).toFixed(1), xy = v.map((q, j) => [+(6 + j * 319 / (n - 1)).toFixed(1), Y(q)]), line = PATH(xy);
+const day = j => { const d = new Date(2025, 9, 27 - (n - 1 - j)); return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()] + ` ${d.getMonth() + 1}/${d.getDate()}`; };
+const at = e => { const r = e.currentTarget.getBoundingClientRect(); const j = Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left) / r.width * 331 - 6) / 319 * (n - 1)))); if (j !== this.state.i) this.setState({ i: j }); };
+const cur = xy[i ?? n - 1];
+return { h: this.props.h ?? 988, go, c, name, unit, big: FMT(k, i == null ? avg : v[i]), cap: i == null ? `${n}-day average` : day(i), lo: FMT(k, Math.min(...v)), hi: FMT(k, Math.max(...v)),
+line, area: line + ' L325 160 L6 160z', avgLine: `M0 ${Y(avg)}H331`, cursor: i == null ? 'M0 0' : `M${cur[0]} 0V160`, cx: cur[0], cy: cur[1], x0: day(0), x1: day(Math.floor((n - 1) / 2)),
+chartAria: `${name}, last ${n} days, average ${FMT(k, avg)} ${unit}`, down: at, move: at, up: () => this.setState({ i: null }),
+ranges: [[7, '7 days'], [30, '30 days'], [90, '90 days']].map(([q, l]) => ({ l, on: q === n, bg: q === n ? 'rgba(165,192,250,.24)' : 'transparent', ink: q === n ? '#fff' : '#b3bbcd', pick: () => this.setState({ n: q, i: null }) })),
+rows: Object.keys(M).map(q => { const w = M[q][3], a = Math.min(...w), b = Math.max(...w); return { l: M[q][0], c: M[q][2], u: M[q][1], v: FMT(q, w[6]), on: q === k, bg: q === k ? 'rgba(150,178,235,.14)' : 'transparent', sp: PATH(w.map((x, j) => [2 + j * 16.6, +(25 - (x - a) / (b - a) * 22).toFixed(1)])), pick: () => this.setState({ m: q, i: null }) }; }) };
+}
+}
+return Component;
+})();
+// ---- PhoneImpact ----
+SCREENS.PhoneImpact = (() => {
+class Component extends DCLogic {
+state = { m: 'recovery', i: 6 };
+renderVals() {
+const { m, i } = this.state, rec = m === 'recovery', days = ['Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun', 'Mon'];
+const ph = [52, 24, 48, 71, 58, 28, 24], o = rec ? [74, 85, 80, 70, 75, 82, 87] : [440, 472, 425, 401, 450, 478, 494];
+const f = v => rec ? v + '%' : `${Math.floor(v / 60)}h ${v % 60}m`;
+return { h: this.props.h ?? 1108, go: this.props.go, c: rec ? 'var(--rec, #2fb4ff)' : 'var(--slp, #b277ff)', ol: rec ? 'Next-day recovery' : 'Time asleep', gl: rec ? 'recovery' : 'sleep',
+gA: rec ? '85%' : '8h 1m', gB: rec ? '75%' : '7h 9m', day: days[i], pv: ph[i] + 'm', ov: f(o[i]) + (rec ? ' recovery' : ' asleep'),
+modes: [['recovery', 'Recovery'], ['sleep', 'Sleep']].map(([q, l]) => ({ l, on: q === m, bg: q === m ? 'rgba(165,192,250,.24)' : 'transparent', ink: q === m ? '#fff' : '#b3bbcd', pick: () => this.setState({ m: q }) })),
+cols: ph.map((p, j) => ({ d: days[j], up: Math.round(p / 71 * 72), dn: Math.round(o[j] / (rec ? 100 : 540) * 72), o: j === i ? 1 : .6, bg: j === i ? 'rgba(150,178,235,.13)' : 'transparent', ink: j === i ? '#fff' : '#a3abbf', aria: `${days[j]}: ${p} minutes of phone use, ${f(o[j])}`, pick: () => this.setState({ i: j }) })) };
+}
+}
+return Component;
+})();
+// ---- EditToday ----
+SCREENS.EditToday = (() => {
+const ALL = { vitals: ['HRV and RHR', 'Two compact tiles', 18], sleep: ['Sleep', 'Duration, need and stages', 40], strain: ['Strain Breakdown', 'Strain through the day', 26], perf: ['Performance', 'Long-range line', 24], phone: ['Phone Impact', 'Phone use after 9 PM', 18], trend: ['Recovery Trend', 'Last seven days', 24] };
+const DEF = ['vitals', 'sleep', 'strain', 'perf', 'phone'];
+class Component extends DCLogic {
+state = { order: DEF, drag: null, dy: 0 };
+renderVals() {
+const order = this.props.setOrder ? this.props.order : this.state.order;
+const set = o => this.props.setOrder ? this.props.setOrder(o) : this.setState({ order: o });
+const place = (id, to) => { const o = order.filter(x => x !== id); o.splice(Math.max(0, Math.min(o.length, to)), 0, id); return o; };
+const { drag, dy } = this.state, row = id => ({ l: ALL[id][0], s: ALL[id][1] });
+return { h: this.props.h ?? 880, done: this.props.back, reset: () => set(DEF), noneShown: !order.length,
+mini: order.map(id => ({ l: ALL[id][0], ht: ALL[id][2], bg: id === drag ? 'rgba(120,170,255,.45)' : 'rgba(140,170,230,.13)' })),
+shown: order.map((id, i) => ({ ...row(id), z: id === drag ? 2 : 0, dy: id === drag ? dy : 0, bg: id === drag ? '#26314b' : 'transparent', sh: id === drag ? '0 14px 34px rgba(0,0,0,.6)' : 'none',
+hideAria: 'Remove ' + ALL[id][0], dragAria: `Move ${ALL[id][0]}, position ${i + 1} of ${order.length}. Use arrow keys.`, hide: () => set(order.filter(x => x !== id)),
+key: e => { const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0; if (d) { e.preventDefault(); set(place(id, i + d)); } },
+down: e => { e.preventDefault(); const el = e.currentTarget; try { el.setPointerCapture(e.pointerId); } catch (_) {} this.d = { id, y: e.clientY, from: i, k: (el.getBoundingClientRect().height / 58) || 1 }; this.setState({ drag: id, dy: 0 }); } })),
+move: e => { const d = this.d; if (!d) return; const off = (e.clientY - d.y) / d.k, to = Math.max(0, Math.min(order.length - 1, d.from + Math.round(off / 58))); if (order.indexOf(d.id) !== to) set(place(d.id, to)); this.setState({ dy: off - (to - d.from) * 58 }); },
+up: () => { this.d = null; this.setState({ drag: null, dy: 0 }); },
+hasMore: order.length < 6, more: Object.keys(ALL).filter(id => !order.includes(id)).map(id => ({ ...row(id), add: () => set([...order, id]) })) };
+}
+}
+return Component;
+})();
+// ---- Appearance ----
+SCREENS.Appearance = (() => {
+const AMB = { blue: ['#35b6ff', '46,120,255', 'Blue'], aurora: ['#3fe0c5', '20,170,150', 'Aurora'], violet: ['#b48cff', '120,80,255', 'Violet'], ember: ['#ffa45c', '255,110,50', 'Ember'], graphite: ['#cfd8ea', '125,140,170', 'Graphite'] };
+const PAL = { signature: ['#2fb4ff', '#2ee6d6', '#b277ff', 'Signature'], dawn: ['#ffc46b', '#ff7f8f', '#c794ff', 'Dawn'], ice: ['#e2efff', '#8cc6ff', '#5f8fff', 'Ice'] };
+const DEF = { ambient: 'blue', palette: 'signature', surface: 'black', glass: 50, glow: 60 };
+class Component extends DCLogic {
+state = { theme: DEF };
+renderVals() {
+const th = this.props.setTheme ? this.props.theme : this.state.theme, set = o => { const n = { ...th, ...o }; this.props.setTheme ? this.props.setTheme(n) : this.setState({ theme: n }); };
+const a = AMB[th.ambient], p = PAL[th.palette];
+return { ring: RING(56, 12, 108), h: this.props.h ?? 860, back: this.props.back, backLabel: this.props.backLabel ?? 'Today', reset: () => set(DEF), glow: th.glow, glass: th.glass,
+setGlow: e => set({ glow: +e.target.value }), setGlass: e => set({ glass: +e.target.value }),
+t: { ac: a[0], amb: a[1], bg: th.surface === 'black' ? '#02040a' : '#0d0f14', gl: (0.06 + th.glass * 0.0028).toFixed(3), gw: (th.glow / 100).toFixed(2), al: Math.min(1, 0.25 + th.glow * 0.0125).toFixed(2), rec: p[0], str: p[1], slp: p[2] },
+ambs: Object.keys(AMB).map(k => ({ l: AMB[k][2], c: AMB[k][0], g: AMB[k][1], on: k === th.ambient, w: k === th.ambient ? 4 : 2, ink: k === th.ambient ? '#fff' : '#b3bbcd', pick: () => set({ ambient: k }) })).map(x => x.on ? x : { ...x, w: 0 }),
+pals: Object.keys(PAL).map(k => ({ l: PAL[k][3], a: PAL[k][0], b: PAL[k][1], c: PAL[k][2], on: k === th.palette, bd: k === th.palette ? '#fff' : 'rgba(160,185,240,.16)', ink: k === th.palette ? '#fff' : '#b3bbcd', pick: () => set({ palette: k }) })),
+surfs: [['black', 'Deep black'], ['charcoal', 'Charcoal']].map(([k, l]) => ({ l, on: k === th.surface, bg: k === th.surface ? 'rgba(165,192,250,.24)' : 'transparent', ink: k === th.surface ? '#fff' : '#b3bbcd', pick: () => set({ surface: k }) })) };
+}
+}
+return Component;
+})();
+// ---- Profile ----
+SCREENS.Profile = (() => {
+class Component extends DCLogic {
+renderVals() {
+const go = this.props.go;
+return { h: this.props.h ?? 852, go, rows: [['edit', 'Edit Today', 'Choose and arrange dashboard cards'], ['theme', 'Appearance', 'Ambient light, metric colors, glow and glass'], ['phone', 'Phone Impact', 'Evening phone use, sleep and recovery']].map(([id, l, s], i) => ({ l, s, bt: i ? '1px solid rgba(160,185,240,.12)' : '0', pick: () => go && go(id, id === 'phone') })) };
+}
+}
+return Component;
+})();
+for (const k in SCREENS) SCREENS[k].screen = k;
+
+// ---- App: navigation, dashboard order and theme ----
+const AMB = { blue: ['#35b6ff', '46,120,255'], aurora: ['#3fe0c5', '20,170,150'], violet: ['#b48cff', '120,80,255'], ember: ['#ffa45c', '255,110,50'], graphite: ['#cfd8ea', '125,140,170'] };
+const PAL = { signature: ['#2fb4ff', '#2ee6d6', '#b277ff'], dawn: ['#ffc46b', '#ff7f8f', '#c794ff'], ice: ['#e2efff', '#8cc6ff', '#5f8fff'] };
+const VIEWS = { today: ['Today', 'today'], recovery: ['Recovery', 'recovery'], sleep: ['Sleep', 'sleep'], strain: ['Strain', 'strain'], trends: ['Trends', 'trends'], phone: ['PhoneImpact', 'phone-impact'], edit: ['EditToday', 'edit-today'], theme: ['Appearance', 'appearance'], profile: ['Profile', 'profile'] };
+const ROOTS = ['today', 'trends', 'phone', 'profile'];
+const LABEL = { today: 'Today', trends: 'Trends', phone: 'Phone', profile: 'Profile', recovery: 'Recovery', sleep: 'Sleep', strain: 'Strain' };
+const fromHash = () => Object.keys(VIEWS).find(k => VIEWS[k][1] === location.hash.slice(1)) ?? 'today';
+const stackFor = id => ROOTS.includes(id) ? [id] : ['today', id];
+const CARDS = ['vitals', 'sleep', 'strain', 'perf', 'phone', 'trend'], ORDER = CARDS.slice(0, 5), THEME = { ambient: 'blue', palette: 'signature', surface: 'black', glass: 50, glow: 60 };
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem('pulse-prototype')) || {}; } catch (e) {}
+const pct = (n, d) => n >= 0 && n <= 100 ? +n : d, st = { ...THEME, ...saved.theme };
+const theme0 = { ambient: AMB[st.ambient] ? st.ambient : 'blue', palette: PAL[st.palette] ? st.palette : 'signature', surface: st.surface === 'charcoal' ? 'charcoal' : 'black', glass: pct(st.glass, 50), glow: pct(st.glow, 60) };
+
+class App extends Base {
+  state = { stack: stackFor(fromHash()), metric: 'recovery', order: Array.isArray(saved.order) ? CARDS.length && saved.order.filter((x, i, a) => CARDS.includes(x) && a.indexOf(x) === i) : ORDER, theme: theme0 };
+  componentDidMount() {
+    addEventListener('hashchange', () => {
+      const id = fromHash(), s = this.state.stack;
+      if (id === s[s.length - 1]) return;
+      this.setState({ stack: id === s[s.length - 2] ? s.slice(0, -1) : stackFor(id) });
+    });
+    addEventListener('resize', () => this.forceUpdate());
+    this.mark();
+  }
+  componentDidUpdate() { this.mark(); }
+  mark() {
+    const now = '#' + VIEWS[this.state.stack.at(-1)][1];
+    for (const a of document.querySelectorAll('#side a')) a.getAttribute('href') === now ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+    try { localStorage.setItem('pulse-prototype', JSON.stringify({ order: this.state.order, theme: this.state.theme })); } catch (e) {}
+  }
+  render() {
+    const { stack, order, theme: th, metric } = this.state, cur = stack.at(-1), prev = stack.at(-2) ?? 'today', a = AMB[th.ambient], p = PAL[th.palette];
+    const go = (id, root, m) => { this.setState({ stack: root ? [id] : [...stack, id], metric: m ?? 'recovery' }); location.hash = VIEWS[id][1]; };
+    const back = () => { const s = stack.length > 1 ? stack.slice(0, -1) : ['today']; this.setState({ stack: s }); location.hash = VIEWS[s.at(-1)][1]; };
+    const bg = th.surface === 'black' ? '#02040a' : '#0d0f14';
+    const vars = { ac: a[0], amb: a[1], bg, gl: (0.06 + th.glass * 0.0028).toFixed(3), gw: (th.glow / 100).toFixed(2), al: Math.min(1, 0.25 + th.glow * 0.0125).toFixed(2), rec: p[0], str: p[1], slp: p[2] };
+    return h('div', { style: `position:absolute;inset:0;background:${bg};` + Object.entries(vars).map(([k, x]) => `--${k}:${x}`).join(';') },
+      h('div', { key: cur, class: 'view', style: ROOTS.includes(cur) ? 'animation:fadeIn .28s ease-out' : 'animation:pushIn .34s cubic-bezier(.2,.8,.2,1)' },
+        h(SCREENS[VIEWS[cur][0]], { go, back, backLabel: LABEL[prev] ?? 'Today', metric, order, theme: th, setOrder: o => this.setState({ order: o }), setTheme: t => this.setState({ theme: t }) })),
+      drawTemplate('Status', {}));
+  }
+}
+render(h(App), phone);
+}
+</script>
+</body>
+</html>
